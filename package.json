@@ -1,0 +1,22 @@
+{
+  "name": "calligraphy-bobbin",
+  "version": "1.0.0",
+  "private": true,
+  "description": "G1057 Calligraphy Bobbin — Hard 2D wind-driven action-puzzle built with Phaser 3, TypeScript, and Vite",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "phaser": "^3.80.1"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.3",
+    "vite": "^5.4.10",
+    "vitest": "^2.1.4"
+  }
+}

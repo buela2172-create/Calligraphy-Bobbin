@@ -1,0 +1,181 @@
+import { describe, expect, it } from 'vitest';
+import {
+  TICKS_PER_SEC,
+  advanceTicks,
+  applyGust,
+  calculateStars,
+  createInitialState,
+  getActiveBlotCells,
+  getTempPhaseInfo,
+  switchStartPoint,
+  undoGust,
+} from '../src/core/engine';
+import type { PhaseDef } from '../src/core/types';
+
+function makePhase(overrides: Partial<PhaseDef> = {}): PhaseDef {
+  return {
+    id: 99,
+    level: 1,
+    studioName: 'Test Studio',
+    name: 'Test Phase',
+    seamPattern: 'Test',
+    cols: 6,
+    rows: 5,
+    start: { x: 0, y: 2 },
+    spool: 40,
+    initialTension: 45,
+    tempCycle: null,
+    posts: [{ x: 3, y: 2, requiredWraps: 2 }],
+    walls: [],
+    blots: [],
+    blotterPads: [],
+    oneWayTiles: [],
+    hint: '',
+    ...overrides,
+  };
+}
+
+describe('Calligraphy Bobbin 60 TPS engine', () => {
+  it('glides until hitting a post, spends 1 thread per cell, and wraps', () => {
+    const phase = makePhase({
+      posts: [
+        { x: 3, y: 2, requiredWraps: 2 },
+        { x: 2, y: 0, requiredWraps: 1 },
+      ],
+    });
+    let state = createInitialState(phase);
+
+    // 1st gust right: moves (0,2)->(1,2)->(2,2) [2 thread] and wraps (3,2) [+10]
+    let out = applyGust(state, 'right');
+    expect(out.moved).toBe(true);
+    expect(out.cellsMoved).toBe(2);
+    expect(out.wrapResult).toBe('success');
+    expect(out.state.rigPos).toEqual({ x: 2, y: 2 });
+    expect(out.state.spool).toBe(38);
+    expect(out.state.posts[0].remainingWraps).toBe(1);
+    expect(out.state.tension).toBeCloseTo(54.75, 1);
+    state = out.state;
+
+    // 2nd gust right while adjacent: costs 1 thread and wraps (3,2) again
+    out = applyGust(state, 'right');
+    expect(out.wrapResult).toBe('success');
+    expect(out.state.spool).toBe(37);
+    expect(out.state.posts[0].remainingWraps).toBe(0);
+
+    // Undo restores exact prior state
+    const undone = undoGust(out.state);
+    expect(undone.spool).toBe(38);
+    expect(undone.posts[0].remainingWraps).toBe(1);
+  });
+
+  it('slips below 30, slips above 80, and snaps above 100 (3 snaps = fail)', () => {
+    const phase = makePhase({
+      initialTension: 20,
+      posts: [{ x: 2, y: 2, requiredWraps: 5 }],
+    });
+
+    // Slip loose (< 30)
+    let state = createInitialState(phase);
+    let out = applyGust(state, 'right');
+    expect(out.wrapResult).toBe('slip-loose');
+    expect(out.state.posts[0].remainingWraps).toBe(5);
+
+    // Over-tight (> 80, <= 90) slips without counting
+    const tightPhase = makePhase({
+      initialTension: 85,
+      posts: [{ x: 2, y: 2, requiredWraps: 5 }],
+    });
+    state = createInitialState(tightPhase);
+    out = applyGust(state, 'right');
+    expect(out.wrapResult).toBe('slip-tight');
+    expect(out.state.posts[0].remainingWraps).toBe(5);
+    expect(out.state.tension).toBeGreaterThan(90);
+
+    // Next wrap pushes > 100 -> SNAP 1, 2, 3 -> lost
+    out = applyGust(out.state, 'right');
+    expect(out.wrapResult).toBe('snap');
+    expect(out.state.snaps).toBe(1);
+    expect(out.state.tension).toBe(55);
+
+    // Force two more snaps
+    state = { ...out.state, tension: 95 };
+    out = applyGust(state, 'right');
+    expect(out.state.snaps).toBe(2);
+
+    state = { ...out.state, tension: 95 };
+    out = applyGust(state, 'right');
+    expect(out.state.snaps).toBe(3);
+    expect(out.state.status).toBe('lost');
+  });
+
+  it('updates tension by -4/s in Warm and +2/s in Cool on fixed 60 TPS ticks', () => {
+    const phase = makePhase({
+      initialTension: 50,
+      tempCycle: { warmSec: 5, coolSec: 5, startPhase: 'warm' },
+    });
+    let state = createInitialState(phase);
+
+    expect(getTempPhaseInfo(phase, state.tick).mode).toBe('warm');
+    state = advanceTicks(state, 5 * TICKS_PER_SEC);
+    expect(state.tension).toBeCloseTo(30, 1);
+
+    expect(getTempPhaseInfo(phase, state.tick).mode).toBe('cool');
+    state = advanceTicks(state, 5 * TICKS_PER_SEC);
+    expect(state.tension).toBeCloseTo(40, 1);
+  });
+
+  it('spreads ink deterministically, absorbs via blotter pads, and fails if an unfinished post is sealed', () => {
+    const phase = makePhase({
+      posts: [{ x: 3, y: 2, requiredWraps: 1 }],
+      blots: [{ x: 4, y: 2, spreadIntervalSec: 4 }],
+      blotterPads: [{ x: 1, y: 2 }],
+    });
+    let state = createInitialState(phase);
+
+    // At t=0 only (4,2) is blotted
+    expect(getActiveBlotCells(phase, 0, [])).toEqual([{ x: 4, y: 2 }]);
+
+    // After 4s, ink spreads up to (4,1), then right (5,2), down (4,3), left (3,2)
+    // Wait 16s so ink reaches (3,2) and seals the unfinished post
+    const sealed = advanceTicks(state, 16 * TICKS_PER_SEC);
+    expect(sealed.status).toBe('lost');
+
+    // Stepping across blotter pad (1,2) absorbs the blot before it spreads
+    state = createInitialState(phase);
+    const out = applyGust(state, 'right');
+    expect(out.absorbedBlot).toBe(true);
+    expect(out.state.absorbedBlotIndices).toEqual([0]);
+    expect(
+      getActiveBlotCells(phase, 20 * TICKS_PER_SEC, out.state.absorbedBlotIndices)
+    ).toEqual([]);
+  });
+
+  it('redirects mid-gust on one-way tiles and supports alternate starts', () => {
+    const phase = makePhase({
+      cols: 6,
+      rows: 5,
+      start: { x: 0, y: 1 },
+      alternateStart: { x: 5, y: 1 },
+      posts: [{ x: 3, y: 4, requiredWraps: 1 }],
+      oneWayTiles: [{ x: 3, y: 1, dir: 'down' }],
+    });
+
+    let state = createInitialState(phase, 0);
+    expect(state.rigPos).toEqual({ x: 0, y: 1 });
+    state = switchStartPoint(state);
+    expect(state.rigPos).toEqual({ x: 5, y: 1 });
+    state = switchStartPoint(state);
+    expect(state.rigPos).toEqual({ x: 0, y: 1 });
+
+    // Gust right -> hits (3,1) one-way down -> glides down and wraps (3,4) at (3,3)
+    const out = applyGust(state, 'right');
+    expect(out.state.rigPos).toEqual({ x: 3, y: 3 });
+    expect(out.state.status).toBe('won');
+  });
+
+  it('scores stars by remaining spool percentage', () => {
+    expect(calculateStars(30, 100)).toBe(3); // 30% > 25%
+    expect(calculateStars(25, 100)).toBe(2); // 25% <= 25%, > 10%
+    expect(calculateStars(10, 100)).toBe(1); // 10% <= 10%
+  });
+});

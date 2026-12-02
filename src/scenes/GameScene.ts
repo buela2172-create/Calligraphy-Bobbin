@@ -1,0 +1,951 @@
+import Phaser from 'phaser';
+import { soundFX } from '../audio/SoundFX';
+import {
+  GREEN_MAX,
+  GREEN_MIN,
+  TICKS_PER_SEC,
+  advanceTicks,
+  applyGust,
+  calculateStars,
+  createInitialState,
+  dirDelta,
+  getActiveBlotCells,
+  getImminentBlotCells,
+  getTempPhaseInfo,
+  switchStartPoint,
+  undoGust,
+} from '../core/engine';
+import type { Direction, PhaseDef, PhaseState, Point } from '../core/types';
+import { getPhaseById, PHASES } from '../levels';
+import { savePhaseWin } from '../storage/progress';
+
+export class GameScene extends Phaser.Scene {
+  private phase!: PhaseDef;
+  private state!: PhaseState;
+
+  private gridOriginX = 0;
+  private gridOriginY = 0;
+  private cellSize = 56;
+  private tickAccumulatorMs = 0;
+
+  // Graphics layers
+  private bgGraphics!: Phaser.GameObjects.Graphics;
+  private boardGraphics!: Phaser.GameObjects.Graphics;
+  private dynamicGraphics!: Phaser.GameObjects.Graphics;
+  private tintOverlay!: Phaser.GameObjects.Graphics;
+  private meterGraphics!: Phaser.GameObjects.Graphics;
+  private modalContainer!: Phaser.GameObjects.Container;
+
+  // Post counter labels
+  private postLabels: Phaser.GameObjects.Text[] = [];
+
+  // HUD text refs
+  private spoolText!: Phaser.GameObjects.Text;
+  private tensionText!: Phaser.GameObjects.Text;
+  private tempText!: Phaser.GameObjects.Text;
+  private snapsText!: Phaser.GameObjects.Text;
+  private statusText!: Phaser.GameObjects.Text;
+  private muteBtnText!: Phaser.GameObjects.Text;
+
+  // Visual rig interpolation & swipe state
+  private rigVisualPos: Point = { x: 0, y: 0 };
+  private swipeStart: Point | null = null;
+  private animClock = 0;
+  private snapShakeTimer = 0;
+
+  constructor() {
+    super({ key: 'GameScene' });
+  }
+
+  public init(data?: { phaseId?: number }): void {
+    const id = data?.phaseId ?? 1;
+    this.phase = getPhaseById(id) ?? PHASES[0];
+    this.state = createInitialState(this.phase, 0);
+    this.tickAccumulatorMs = 0;
+    this.swipeStart = null;
+    this.snapShakeTimer = 0;
+  }
+
+  public create(): void {
+    this.computeGridLayout();
+    this.rigVisualPos = this.cellCenter(this.state.rigPos);
+
+    this.bgGraphics = this.add.graphics();
+    this.boardGraphics = this.add.graphics();
+    this.dynamicGraphics = this.add.graphics();
+    this.tintOverlay = this.add.graphics().setDepth(20);
+    this.meterGraphics = this.add.graphics().setDepth(30);
+    this.modalContainer = this.add.container(0, 0).setDepth(50);
+
+    this.buildHUD();
+    this.drawStaticBoard();
+    this.createPostLabels();
+    this.setupInputs();
+    this.refreshHUD();
+  }
+
+  private computeGridLayout(): void {
+    const { width, height } = this.scale;
+    const availW = width - 250; // leave space on right for tension/temp panel
+    const availH = height - 200;
+    this.cellSize = Math.floor(
+      Math.min(availW / this.phase.cols, availH / this.phase.rows, 68)
+    );
+    const boardW = this.phase.cols * this.cellSize;
+    const boardH = this.phase.rows * this.cellSize;
+    this.gridOriginX = Math.floor(42 + (availW - boardW) / 2);
+    this.gridOriginY = Math.floor(104 + (availH - boardH) / 2);
+  }
+
+  private cellCenter(p: Point): Point {
+    return {
+      x: this.gridOriginX + (p.x + 0.5) * this.cellSize,
+      y: this.gridOriginY + (p.y + 0.5) * this.cellSize,
+    };
+  }
+
+  private buildHUD(): void {
+    const { width, height } = this.scale;
+
+    // Top bar
+    const topBar = this.add.graphics();
+    topBar.fillStyle(0x261811, 0.96);
+    topBar.lineStyle(1.5, 0x7c5938, 1);
+    topBar.fillRect(0, 0, width, 86);
+    topBar.lineBetween(0, 86, width, 86);
+
+    this.makeButton(18, 22, 92, 38, '◀ Studios', 0x3f291c, () => {
+      this.scene.start('TitleScene', { studio: this.phase.level });
+    });
+
+    this.add
+      .text(
+        126,
+        18,
+        `Studio ${this.phase.level} · Phase ${this.phase.id}/20 (${this.phase.seamPattern})`,
+        {
+          fontSize: '12px',
+          fontStyle: 'bold',
+          color: '#d9b98c',
+        }
+      )
+      .setOrigin(0, 0);
+
+    this.add
+      .text(126, 36, this.phase.name, {
+        fontSize: '20px',
+        fontStyle: 'bold',
+        color: '#f6ebd8',
+      })
+      .setOrigin(0, 0);
+
+    this.spoolText = this.add
+      .text(width - 230, 26, '', {
+        fontSize: '18px',
+        fontStyle: 'bold',
+        color: '#f4dfba',
+      })
+      .setOrigin(1, 0.5);
+
+    this.snapsText = this.add
+      .text(width - 230, 56, '', {
+        fontSize: '13px',
+        fontStyle: 'bold',
+        color: '#f87171',
+      })
+      .setOrigin(1, 0.5);
+
+    this.muteBtnText = this.makeButton(
+      width - 116,
+      22,
+      98,
+      38,
+      soundFX.isMuted() ? '🔇 Muted' : '🔊 Sound',
+      0x3f291c,
+      () => {
+        const muted = soundFX.toggleMute();
+        this.muteBtnText.setText(muted ? '🔇 Muted' : '🔊 Sound');
+      }
+    );
+
+    // Right-hand side telemetry panel (Tension meter + Thermometer + D-pad)
+    const panelX = width - 208;
+    const panelY = 102;
+    const panelW = 188;
+    const panelH = height - 204;
+
+    const panel = this.add.graphics();
+    panel.fillStyle(0x2c1d14, 0.94);
+    panel.lineStyle(1.5, 0x7c5938, 1);
+    panel.fillRoundedRect(panelX, panelY, panelW, panelH, 12);
+    panel.strokeRoundedRect(panelX, panelY, panelW, panelH, 12);
+
+    this.add
+      .text(panelX + panelW / 2, panelY + 20, 'TENSION METER', {
+        fontSize: '12px',
+        fontStyle: 'bold',
+        color: '#d9b98c',
+      })
+      .setOrigin(0.5);
+
+    this.tensionText = this.add
+      .text(panelX + panelW / 2, panelY + 216, '', {
+        fontSize: '14px',
+        fontStyle: 'bold',
+        color: '#4ade80',
+      })
+      .setOrigin(0.5);
+
+    this.tempText = this.add
+      .text(panelX + panelW / 2, panelY + 258, '', {
+        fontSize: '13px',
+        fontStyle: 'bold',
+        color: '#fbbf24',
+        align: 'center',
+      })
+      .setOrigin(0.5);
+
+    // On-screen directional gust pad (great for mobile & quick mouse play)
+    const padCx = panelX + panelW / 2;
+    const padCy = panelY + 356;
+    this.makeButton(padCx - 24, padCy - 56, 48, 40, '▲', 0x4b3122, () =>
+      this.handleGust('up')
+    );
+    this.makeButton(padCx - 76, padCy - 10, 48, 40, '◀', 0x4b3122, () =>
+      this.handleGust('left')
+    );
+    this.makeButton(padCx + 28, padCy - 10, 48, 40, '▶', 0x4b3122, () =>
+      this.handleGust('right')
+    );
+    this.makeButton(padCx - 24, padCy + 36, 48, 40, '▼', 0x4b3122, () =>
+      this.handleGust('down')
+    );
+
+    if (this.phase.alternateStart) {
+      this.makeButton(
+        panelX + 20,
+        panelY + panelH - 48,
+        panelW - 40,
+        34,
+        '⇄ Switch Start',
+        0x5a3b26,
+        () => {
+          this.state = switchStartPoint(this.state);
+          this.rigVisualPos = this.cellCenter(this.state.rigPos);
+          soundFX.playUndo();
+          this.refreshHUD();
+        }
+      );
+    }
+
+    // Bottom bar
+    const botBar = this.add.graphics();
+    botBar.fillStyle(0x261811, 0.96);
+    botBar.lineStyle(1.5, 0x7c5938, 1);
+    botBar.fillRect(0, height - 84, width, 84);
+    botBar.lineBetween(0, height - 84, width, height - 84);
+
+    this.statusText = this.add
+      .text(24, height - 42, '', {
+        fontSize: '14px',
+        color: '#f2dec0',
+        wordWrap: { width: width - 300 },
+      })
+      .setOrigin(0, 0.5);
+
+    this.makeButton(width - 236, height - 62, 100, 42, '↩ Undo', 0x4b3122, () =>
+      this.handleUndo()
+    );
+    this.makeButton(width - 122, height - 62, 100, 42, '⟳ Restart', 0x6b2626, () =>
+      this.scene.restart({ phaseId: this.phase.id })
+    );
+  }
+
+  private makeButton(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    label: string,
+    fillHex: number,
+    onClick: () => void
+  ): Phaser.GameObjects.Text {
+    const g = this.add.graphics();
+    const draw = (hover: boolean) => {
+      g.clear();
+      g.fillStyle(
+        hover
+          ? Phaser.Display.Color.IntegerToColor(fillHex).lighten(16).color
+          : fillHex,
+        1
+      );
+      g.lineStyle(1.5, hover ? 0xeab308 : 0x8a6440, 1);
+      g.fillRoundedRect(x, y, w, h, 8);
+      g.strokeRoundedRect(x, y, w, h, 8);
+    };
+    draw(false);
+
+    const txt = this.add
+      .text(x + w / 2, y + h / 2, label, {
+        fontSize: '13px',
+        fontStyle: 'bold',
+        color: '#f6ebd8',
+      })
+      .setOrigin(0.5);
+
+    const zone = this.add
+      .zone(x + w / 2, y + h / 2, w, h)
+      .setInteractive({ useHandCursor: true });
+    zone.on('pointerover', () => draw(true));
+    zone.on('pointerout', () => draw(false));
+    zone.on('pointerdown', onClick);
+    return txt;
+  }
+
+  private drawStaticBoard(): void {
+    const g = this.boardGraphics;
+    g.clear();
+
+    const boardW = this.phase.cols * this.cellSize;
+    const boardH = this.phase.rows * this.cellSize;
+    const pad = 16;
+
+    // Wooden desk border + parchment sheet
+    g.fillStyle(0x4b3222, 1);
+    g.lineStyle(3, 0x8a6440, 1);
+    g.fillRoundedRect(
+      this.gridOriginX - pad,
+      this.gridOriginY - pad,
+      boardW + pad * 2,
+      boardH + pad * 2,
+      12
+    );
+    g.strokeRoundedRect(
+      this.gridOriginX - pad,
+      this.gridOriginY - pad,
+      boardW + pad * 2,
+      boardH + pad * 2,
+      12
+    );
+
+    // Cream & tan parchment cells
+    for (let cy = 0; cy < this.phase.rows; cy++) {
+      for (let cx = 0; cx < this.phase.cols; cx++) {
+        const px = this.gridOriginX + cx * this.cellSize;
+        const py = this.gridOriginY + cy * this.cellSize;
+        const isWall = this.phase.walls.some((w) => w.x === cx && w.y === cy);
+
+        if (isWall) {
+          g.fillStyle(0x523928, 1);
+          g.fillRect(px + 1, py + 1, this.cellSize - 2, this.cellSize - 2);
+          g.lineStyle(2, 0x2b1b12, 0.9);
+          g.strokeRect(px + 4, py + 4, this.cellSize - 8, this.cellSize - 8);
+          g.lineBetween(
+            px + 6,
+            py + 6,
+            px + this.cellSize - 6,
+            py + this.cellSize - 6
+          );
+        } else {
+          const tint = (cx + cy) % 2 === 0 ? 0xf5e8cf : 0xecdbb9;
+          g.fillStyle(tint, 1);
+          g.fillRect(px + 1, py + 1, this.cellSize - 2, this.cellSize - 2);
+        }
+      }
+    }
+
+    // Subtle ruled calligraphy grid lines
+    g.lineStyle(1, 0xc7af89, 0.8);
+    for (let x = 0; x <= this.phase.cols; x++) {
+      const sx = this.gridOriginX + x * this.cellSize;
+      g.lineBetween(sx, this.gridOriginY, sx, this.gridOriginY + boardH);
+    }
+    for (let y = 0; y <= this.phase.rows; y++) {
+      const sy = this.gridOriginY + y * this.cellSize;
+      g.lineBetween(this.gridOriginX, sy, this.gridOriginX + boardW, sy);
+    }
+  }
+
+  private createPostLabels(): void {
+    this.postLabels.forEach((l) => l.destroy());
+    this.postLabels = this.state.posts.map((post) => {
+      const c = this.cellCenter(post);
+      return this.add
+        .text(c.x, c.y, String(post.remainingWraps), {
+          fontSize: '16px',
+          fontStyle: 'bold',
+          color: '#fff8eb',
+        })
+        .setOrigin(0.5)
+        .setDepth(15);
+    });
+  }
+
+  private setupInputs(): void {
+    this.input.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      if (this.state.status !== 'playing') return;
+      if (pointer.x > this.scale.width - 220) return;
+      if (pointer.y < 88 || pointer.y > this.scale.height - 86) return;
+
+      // Allow clicking alternate start point before first gust
+      if (this.phase.alternateStart && this.state.history.length === 0) {
+        const altCenter = this.cellCenter(
+          this.state.activeStartIndex === 0
+            ? this.phase.alternateStart
+            : this.phase.start
+        );
+        if (
+          Phaser.Math.Distance.Between(
+            pointer.x,
+            pointer.y,
+            altCenter.x,
+            altCenter.y
+          ) <
+          this.cellSize * 0.45
+        ) {
+          this.state = switchStartPoint(this.state);
+          this.rigVisualPos = this.cellCenter(this.state.rigPos);
+          soundFX.playUndo();
+          this.refreshHUD();
+          return;
+        }
+      }
+
+      this.swipeStart = { x: pointer.x, y: pointer.y };
+    });
+
+    this.input.on('pointerup', (pointer: Phaser.Input.Pointer) => {
+      if (!this.swipeStart || this.state.status !== 'playing') {
+        this.swipeStart = null;
+        return;
+      }
+      const dx = pointer.x - this.swipeStart.x;
+      const dy = pointer.y - this.swipeStart.y;
+      this.swipeStart = null;
+
+      // Dead-zone on swipes to prevent misfires
+      if (Math.hypot(dx, dy) < 28) return;
+
+      const dir: Direction =
+        Math.abs(dx) >= Math.abs(dy)
+          ? dx > 0
+            ? 'right'
+            : 'left'
+          : dy > 0
+            ? 'down'
+            : 'up';
+      this.handleGust(dir);
+    });
+
+    this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
+      if (this.state.status !== 'playing') {
+        if (event.key === 'r' || event.key === 'R') {
+          this.scene.restart({ phaseId: this.phase.id });
+        }
+        return;
+      }
+
+      switch (event.key) {
+        case 'ArrowUp':
+        case 'w':
+        case 'W':
+          this.handleGust('up');
+          break;
+        case 'ArrowRight':
+        case 'd':
+        case 'D':
+          this.handleGust('right');
+          break;
+        case 'ArrowDown':
+        case 's':
+        case 'S':
+          this.handleGust('down');
+          break;
+        case 'ArrowLeft':
+        case 'a':
+        case 'A':
+          this.handleGust('left');
+          break;
+        case 'z':
+        case 'Z':
+        case 'Backspace':
+          this.handleUndo();
+          break;
+        case 'r':
+        case 'R':
+          this.scene.restart({ phaseId: this.phase.id });
+          break;
+        case 'Tab':
+          event.preventDefault();
+          if (this.phase.alternateStart && this.state.history.length === 0) {
+            this.state = switchStartPoint(this.state);
+            this.rigVisualPos = this.cellCenter(this.state.rigPos);
+            soundFX.playUndo();
+            this.refreshHUD();
+          }
+          break;
+      }
+    });
+  }
+
+  private handleGust(dir: Direction): void {
+    if (this.state.status !== 'playing') return;
+    const outcome = applyGust(this.state, dir);
+    this.state = outcome.state;
+
+    if (outcome.moved) {
+      soundFX.playGustWhoosh(outcome.cellsMoved);
+    }
+    if (outcome.absorbedBlot) {
+      soundFX.playBlotterAbsorb();
+    }
+    if (outcome.wrapped) {
+      if (outcome.wrapResult === 'success') {
+        soundFX.playThreadWrap();
+      } else if (
+        outcome.wrapResult === 'slip-loose' ||
+        outcome.wrapResult === 'slip-tight'
+      ) {
+        soundFX.playSlip();
+      } else if (outcome.wrapResult === 'snap') {
+        soundFX.playSnap();
+        this.snapShakeTimer = 0.25;
+      }
+    }
+
+    if (this.state.status === 'won') {
+      const stars = calculateStars(this.state.spool, this.phase.spool);
+      savePhaseWin(this.phase.id, stars, this.state.spool);
+      soundFX.playSeamSweepWin();
+      this.showEndModal(true, stars);
+    } else if (this.state.status === 'lost') {
+      soundFX.playSnap();
+      this.showEndModal(false);
+    }
+
+    this.refreshHUD();
+  }
+
+  private handleUndo(): void {
+    if (this.state.history.length === 0) return;
+    this.state = undoGust(this.state);
+    this.modalContainer.removeAll(true);
+    soundFX.playUndo();
+    this.refreshHUD();
+  }
+
+  public update(_time: number, delta: number): void {
+    const dtSec = delta / 1000;
+    this.animClock += dtSec;
+
+    if (this.snapShakeTimer > 0) {
+      this.snapShakeTimer = Math.max(0, this.snapShakeTimer - dtSec);
+    }
+
+    // Fixed-step 60 TPS update loop for deterministic temperature & ink spread
+    if (this.state.status === 'playing') {
+      this.tickAccumulatorMs += Math.min(delta, 100);
+      const tickMs = 1000 / TICKS_PER_SEC;
+      let ticksToRun = 0;
+      while (this.tickAccumulatorMs >= tickMs) {
+        this.tickAccumulatorMs -= tickMs;
+        ticksToRun++;
+      }
+      if (ticksToRun > 0) {
+        const prevMode = getTempPhaseInfo(this.phase, this.state.tick).mode;
+        this.state = advanceTicks(this.state, ticksToRun);
+        if (this.state.status === 'lost') {
+          soundFX.playSnap();
+          this.showEndModal(false);
+        } else if (
+          prevMode !== getTempPhaseInfo(this.phase, this.state.tick).mode
+        ) {
+          this.refreshHUD();
+        }
+      }
+    }
+
+    this.drawDynamicScene();
+    this.refreshTelemetry();
+  }
+
+  private refreshHUD(): void {
+    const ratioPct = Math.round((this.state.spool / this.phase.spool) * 100);
+    this.spoolText.setText(
+      `Spool: ${this.state.spool}/${this.phase.spool} (${ratioPct}%)`
+    );
+    this.spoolText.setColor(
+      ratioPct > 25 ? '#4ade80' : ratioPct >= 15 ? '#fbbf24' : '#f87171'
+    );
+
+    this.snapsText.setText(
+      `Snaps: ${this.state.snaps}/${this.state.maxSnaps}`
+    );
+    this.statusText.setText(this.state.lastMessage);
+
+    this.state.posts.forEach((p, idx) => {
+      const lbl = this.postLabels[idx];
+      if (!lbl) return;
+      if (p.remainingWraps === 0) {
+        lbl.setText('✓');
+        lbl.setColor('#fef08a');
+      } else {
+        lbl.setText(String(p.remainingWraps));
+        lbl.setColor('#fff8eb');
+      }
+    });
+  }
+
+  private refreshTelemetry(): void {
+    const t = this.state.tension;
+    const inGreen = t >= GREEN_MIN && t <= GREEN_MAX;
+    this.tensionText.setText(`Tension: ${Math.round(t)} / 100`);
+    this.tensionText.setColor(
+      t > 90
+        ? '#f87171'
+        : inGreen
+          ? '#4ade80'
+          : t > GREEN_MAX
+            ? '#fb923c'
+            : '#60a5fa'
+    );
+
+    const temp = getTempPhaseInfo(this.phase, this.state.tick);
+    if (temp.mode === 'warm') {
+      this.tempText.setText(
+        `☀ WARM (-4/s)\n${temp.secondsLeft.toFixed(1)}s left`
+      );
+      this.tempText.setColor('#fbbf24');
+    } else if (temp.mode === 'cool') {
+      this.tempText.setText(
+        `❄ COOL (+2/s)\n${temp.secondsLeft.toFixed(1)}s left`
+      );
+      this.tempText.setColor('#38bdf8');
+    } else {
+      this.tempText.setText('⚖ STEADY ROOM\n(Auto-balances)');
+      this.tempText.setColor('#d9b98c');
+    }
+
+    // Draw vertical tension gauge on the right panel
+    const { width } = this.scale;
+    const barX = width - 134;
+    const barY = 140;
+    const barW = 40;
+    const barH = 152;
+    const mg = this.meterGraphics;
+    mg.clear();
+
+    mg.fillStyle(0x1b110c, 1);
+    mg.lineStyle(2, 0x7c5938, 1);
+    mg.fillRoundedRect(barX, barY, barW, barH, 6);
+    mg.strokeRoundedRect(barX, barY, barW, barH, 6);
+
+    // Green band (30..80)
+    const greenTop = barY + barH * (1 - GREEN_MAX / 100);
+    const greenBot = barY + barH * (1 - GREEN_MIN / 100);
+    mg.fillStyle(0x22c55e, 0.28);
+    mg.fillRect(barX + 2, greenTop, barW - 4, greenBot - greenTop);
+    mg.lineStyle(1, 0x4ade80, 0.85);
+    mg.lineBetween(barX, greenTop, barX + barW, greenTop);
+    mg.lineBetween(barX, greenBot, barX + barW, greenBot);
+
+    // Current tension marker (pulses when near snap > 85)
+    const markerY = barY + barH * (1 - Math.min(100, Math.max(0, t)) / 100);
+    const pulseAlpha =
+      t > 85 ? 0.65 + 0.35 * Math.sin(this.animClock * 16) : 1;
+    const fillColor =
+      t > 85 ? 0xef4444 : inGreen ? 0x4ade80 : t > GREEN_MAX ? 0xf59e0b : 0x38bdf8;
+    mg.fillStyle(fillColor, pulseAlpha);
+    mg.fillRect(barX + 4, markerY - 4, barW - 8, 8);
+  }
+
+  private drawDynamicScene(): void {
+    const { width, height } = this.scale;
+    const shakeX =
+      this.snapShakeTimer > 0 ? Math.sin(this.animClock * 70) * 5 : 0;
+    this.boardGraphics.setPosition(shakeX, 0);
+    this.dynamicGraphics.setPosition(shakeX, 0);
+
+    // Background
+    this.bgGraphics.clear();
+    this.bgGraphics.fillGradientStyle(0x221610, 0x221610, 0x332117, 0x291a12, 1);
+    this.bgGraphics.fillRect(0, 0, width, height);
+
+    // Warm / Cool ambient screen tint
+    const temp = getTempPhaseInfo(this.phase, this.state.tick);
+    this.tintOverlay.clear();
+    if (temp.mode === 'warm') {
+      this.tintOverlay.fillStyle(0xf59e0b, 0.06);
+      this.tintOverlay.fillRect(0, 86, width, height - 170);
+    } else if (temp.mode === 'cool') {
+      this.tintOverlay.fillStyle(0x38bdf8, 0.07);
+      this.tintOverlay.fillRect(0, 86, width, height - 170);
+    }
+
+    const dg = this.dynamicGraphics;
+    dg.clear();
+
+    // 1. Blotter pads (soft green absorbent felt)
+    this.phase.blotterPads.forEach((pad, idx) => {
+      const used = this.state.usedPadIndices.includes(idx);
+      const px = this.gridOriginX + pad.x * this.cellSize;
+      const py = this.gridOriginY + pad.y * this.cellSize;
+      dg.fillStyle(used ? 0x475569 : 0x16a34a, used ? 0.35 : 0.3);
+      dg.lineStyle(2, used ? 0x64748b : 0x22c55e, 0.9);
+      dg.fillRoundedRect(
+        px + 6,
+        py + 6,
+        this.cellSize - 12,
+        this.cellSize - 12,
+        8
+      );
+      dg.strokeRoundedRect(
+        px + 6,
+        py + 6,
+        this.cellSize - 12,
+        this.cellSize - 12,
+        8
+      );
+    });
+
+    // 2. One-way gust redirect tiles
+    for (const ow of this.phase.oneWayTiles) {
+      const c = this.cellCenter(ow);
+      const d = dirDelta(ow.dir);
+      dg.fillStyle(0x0284c7, 0.2);
+      dg.fillCircle(c.x, c.y, this.cellSize * 0.34);
+      const angle = Math.atan2(d.y, d.x);
+      const s = 10;
+      dg.fillStyle(0x0369a1, 0.9);
+      dg.fillTriangle(
+        c.x + Math.cos(angle) * s,
+        c.y + Math.sin(angle) * s,
+        c.x + Math.cos(angle + 2.35) * s,
+        c.y + Math.sin(angle + 2.35) * s,
+        c.x + Math.cos(angle - 2.35) * s,
+        c.y + Math.sin(angle - 2.35) * s
+      );
+    }
+
+    // 3. Alternate start marker (when Phase 18 has two starts)
+    if (this.phase.alternateStart && this.state.history.length === 0) {
+      const altPos =
+        this.state.activeStartIndex === 0
+          ? this.phase.alternateStart
+          : this.phase.start;
+      const ac = this.cellCenter(altPos);
+      dg.lineStyle(2, 0xd97706, 0.8);
+      dg.strokeCircle(ac.x, ac.y, this.cellSize * 0.28);
+    }
+
+    // 4. Imminent blot warning (flashes 1 second before ink reaches cell!)
+    const imminent = getImminentBlotCells(
+      this.phase,
+      this.state.tick,
+      this.state.absorbedBlotIndices
+    );
+    const flashAlpha = 0.25 + 0.3 * Math.abs(Math.sin(this.animClock * 10));
+    for (const imp of imminent) {
+      const px = this.gridOriginX + imp.x * this.cellSize;
+      const py = this.gridOriginY + imp.y * this.cellSize;
+      dg.fillStyle(0xef4444, flashAlpha);
+      dg.lineStyle(2, 0xdc2626, 0.9);
+      dg.fillRect(px + 4, py + 4, this.cellSize - 8, this.cellSize - 8);
+      dg.strokeRect(px + 4, py + 4, this.cellSize - 8, this.cellSize - 8);
+    }
+
+    // 5. Active feathered ink blots
+    const activeBlots = getActiveBlotCells(
+      this.phase,
+      this.state.tick,
+      this.state.absorbedBlotIndices
+    );
+    const ripple = Math.sin(this.animClock * 3) * 2;
+    for (const b of activeBlots) {
+      const c = this.cellCenter(b);
+      dg.fillStyle(0x1b1210, 0.92);
+      dg.fillCircle(c.x, c.y, this.cellSize * 0.42 + ripple * 0.4);
+      dg.fillStyle(0x2d1f1b, 0.65);
+      dg.fillCircle(c.x - 5, c.y - 4, this.cellSize * 0.22);
+    }
+
+    // 6. Stitched seam trail (vermilion while active, gold when all complete)
+    const seamColor = this.state.status === 'won' ? 0xeab308 : 0xd93829;
+    if (this.state.seamTrail.length >= 2) {
+      dg.lineStyle(4, seamColor, 0.88);
+      dg.beginPath();
+      const first = this.cellCenter(this.state.seamTrail[0]);
+      dg.moveTo(first.x, first.y);
+      for (let i = 1; i < this.state.seamTrail.length; i++) {
+        const pt = this.cellCenter(this.state.seamTrail[i]);
+        dg.lineTo(pt.x, pt.y);
+      }
+      dg.strokePath();
+    }
+
+    // Live thread from last seam point to bobbin rig (sags when loose < 30!)
+    const targetRig = this.cellCenter(this.state.rigPos);
+    this.rigVisualPos.x = Phaser.Math.Linear(
+      this.rigVisualPos.x,
+      targetRig.x,
+      0.38
+    );
+    this.rigVisualPos.y = Phaser.Math.Linear(
+      this.rigVisualPos.y,
+      targetRig.y,
+      0.38
+    );
+
+    const lastAnchor = this.cellCenter(
+      this.state.seamTrail[this.state.seamTrail.length - 1]
+    );
+    const t = this.state.tension;
+    const threadColor = t > 85 ? 0xef4444 : seamColor;
+    dg.lineStyle(2.5, threadColor, 0.9);
+    if (t < GREEN_MIN) {
+      // Visible sag when thread is loose
+      const midX = (lastAnchor.x + this.rigVisualPos.x) / 2;
+      const midY = (lastAnchor.y + this.rigVisualPos.y) / 2 + 16;
+      const curve = new Phaser.Curves.QuadraticBezier(
+        new Phaser.Math.Vector2(lastAnchor.x, lastAnchor.y),
+        new Phaser.Math.Vector2(midX, midY),
+        new Phaser.Math.Vector2(this.rigVisualPos.x, this.rigVisualPos.y)
+      );
+      curve.draw(dg, 14);
+    } else {
+      dg.lineBetween(
+        lastAnchor.x,
+        lastAnchor.y,
+        this.rigVisualPos.x,
+        this.rigVisualPos.y
+      );
+    }
+
+    // 7. Wooden Posts
+    this.state.posts.forEach((post) => {
+      const c = this.cellCenter(post);
+      const done = post.remainingWraps === 0;
+      const r = this.cellSize * 0.34;
+      dg.fillStyle(done ? 0xca8a04 : 0x5c3a21, 1);
+      dg.lineStyle(3, done ? 0xfef08a : 0x2b180d, 1);
+      dg.fillCircle(c.x, c.y, r);
+      dg.strokeCircle(c.x, c.y, r);
+    });
+
+    // 8. Brass Bobbin Rig
+    const rr = this.cellSize * 0.28;
+    dg.fillStyle(0xd97706, 1);
+    dg.lineStyle(2.5, 0x451a03, 1);
+    dg.fillCircle(this.rigVisualPos.x, this.rigVisualPos.y, rr);
+    dg.strokeCircle(this.rigVisualPos.x, this.rigVisualPos.y, rr);
+    dg.fillStyle(0xd93829, 1);
+    dg.fillCircle(this.rigVisualPos.x, this.rigVisualPos.y, rr * 0.48);
+    dg.fillStyle(0xfef3c7, 1);
+    dg.fillCircle(this.rigVisualPos.x, this.rigVisualPos.y, 3);
+  }
+
+  private showEndModal(won: boolean, stars = 0): void {
+    this.modalContainer.removeAll(true);
+    const { width, height } = this.scale;
+
+    const backdrop = this.add
+      .rectangle(width / 2, height / 2, width, height, 0x140c08, 0.72)
+      .setInteractive();
+
+    const boxW = 420;
+    const boxH = 260;
+    const bx = (width - boxW) / 2;
+    const by = (height - boxH) / 2;
+
+    const box = this.add.graphics();
+    box.fillStyle(0xf3e4c7, 1);
+    box.lineStyle(3, won ? 0xca8a04 : 0xb91c1c, 1);
+    box.fillRoundedRect(bx, by, boxW, boxH, 16);
+    box.strokeRoundedRect(bx, by, boxW, boxH, 16);
+
+    const head = this.add
+      .text(
+        width / 2,
+        by + 38,
+        won ? 'SEAM COMPLETED!' : 'PATTERN BROKEN',
+        {
+          fontSize: '25px',
+          fontStyle: 'bold',
+          color: won ? '#92400e' : '#991b1b',
+        }
+      )
+      .setOrigin(0.5);
+
+    const starLine = won
+      ? [1, 2, 3].map((s) => (s <= stars ? '★' : '☆')).join(' ')
+      : '✕ ✕ ✕';
+    const starTxt = this.add
+      .text(width / 2, by + 84, starLine, {
+        fontSize: '34px',
+        color: won ? '#d97706' : '#b91c1c',
+      })
+      .setOrigin(0.5);
+
+    const pct = Math.round((this.state.spool / this.phase.spool) * 100);
+    const msg = won
+      ? `Spool remaining: ${this.state.spool}/${this.phase.spool} (${pct}%)\n>25% for 3★ · >10% for 2★`
+      : this.state.lastMessage;
+    const body = this.add
+      .text(width / 2, by + 136, msg, {
+        fontSize: '14px',
+        color: '#3e2719',
+        align: 'center',
+        wordWrap: { width: boxW - 44 },
+      })
+      .setOrigin(0.5);
+
+    this.modalContainer.add([backdrop, box, head, starTxt, body]);
+
+    const btnY = by + 190;
+    const addBtn = (
+      x: number,
+      w: number,
+      label: string,
+      color: number,
+      cb: () => void
+    ) => {
+      const g = this.add.graphics();
+      g.fillStyle(color, 1);
+      g.lineStyle(1.5, 0x2b1b12, 1);
+      g.fillRoundedRect(x, btnY, w, 42, 8);
+      g.strokeRoundedRect(x, btnY, w, 42, 8);
+      const t = this.add
+        .text(x + w / 2, btnY + 21, label, {
+          fontSize: '14px',
+          fontStyle: 'bold',
+          color: '#fff8eb',
+        })
+        .setOrigin(0.5);
+      const z = this.add
+        .zone(x + w / 2, btnY + 21, w, 42)
+        .setInteractive({ useHandCursor: true });
+      z.on('pointerdown', cb);
+      this.modalContainer.add([g, t, z]);
+    };
+
+    const hasNext = won && this.phase.id < PHASES.length;
+    if (hasNext) {
+      addBtn(bx + 26, 112, 'Studios', 0x4b3122, () =>
+        this.scene.start('TitleScene', { studio: this.phase.level })
+      );
+      addBtn(bx + 150, 112, 'Replay', 0x7c5938, () =>
+        this.scene.restart({ phaseId: this.phase.id })
+      );
+      addBtn(bx + 274, 120, 'Next ▶', 0x15803d, () =>
+        this.scene.restart({ phaseId: this.phase.id + 1 })
+      );
+    } else {
+      addBtn(bx + 68, 130, 'Studios', 0x4b3122, () =>
+        this.scene.start('TitleScene', { studio: this.phase.level })
+      );
+      addBtn(bx + 222, 130, won ? 'Replay' : 'Retry', 0xb91c1c, () =>
+        this.scene.restart({ phaseId: this.phase.id })
+      );
+    }
+  }
+}

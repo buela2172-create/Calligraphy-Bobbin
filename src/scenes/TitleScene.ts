@@ -1,0 +1,294 @@
+import Phaser from 'phaser';
+import type { ProgressMap } from '../core/types';
+import { PHASES, STUDIOS } from '../levels';
+import { getTotalStars, loadProgress } from '../storage/progress';
+
+export class TitleScene extends Phaser.Scene {
+  private selectedStudio = 1;
+  private progress: ProgressMap = {};
+  private tabsContainer!: Phaser.GameObjects.Container;
+  private cardsContainer!: Phaser.GameObjects.Container;
+
+  constructor() {
+    super({ key: 'TitleScene' });
+  }
+
+  public init(data?: { studio?: number }): void {
+    if (data?.studio && data.studio >= 1 && data.studio <= 5) {
+      this.selectedStudio = data.studio;
+    }
+  }
+
+  public create(): void {
+    this.progress = loadProgress();
+    const { width, height } = this.scale;
+
+    // Warm scriptorium wood & parchment backdrop
+    const bg = this.add.graphics();
+    bg.fillGradientStyle(0x21150f, 0x21150f, 0x352319, 0x2a1b13, 1);
+    bg.fillRect(0, 0, width, height);
+
+    bg.fillStyle(0xf59e0b, 0.06);
+    bg.fillCircle(width / 2, 220, 340);
+
+    // Header
+    this.add
+      .text(width / 2, 38, 'CALLIGRAPHY BOBBIN', {
+        fontSize: '36px',
+        fontStyle: 'bold',
+        color: '#f4dfba',
+        letterSpacing: 3,
+      })
+      .setOrigin(0.5);
+
+    this.add
+      .text(
+        width / 2,
+        72,
+        'G1057 · Wind-Driven Action Puzzle · 5 Studios, 20 Phases',
+        {
+          fontSize: '14px',
+          color: '#d9b98c',
+        }
+      )
+      .setOrigin(0.5);
+
+    const totalStars = getTotalStars(this.progress);
+    const maxStars = PHASES.length * 3;
+    this.add
+      .text(width - 28, 38, `★ ${totalStars} / ${maxStars}`, {
+        fontSize: '16px',
+        fontStyle: 'bold',
+        color: '#eab308',
+      })
+      .setOrigin(1, 0.5);
+
+    this.tabsContainer = this.add.container(0, 0);
+    this.cardsContainer = this.add.container(0, 0);
+
+    this.renderStudioTabs();
+    this.renderPhaseCards();
+
+    // Rules summary strip
+    const footer = this.add.graphics();
+    footer.fillStyle(0x2d1e15, 0.94);
+    footer.lineStyle(1.5, 0x7c5938, 0.9);
+    footer.fillRoundedRect(36, height - 78, width - 72, 56, 10);
+    footer.strokeRoundedRect(36, height - 78, width - 72, 56, 10);
+
+    this.add
+      .text(
+        width / 2,
+        height - 50,
+        'Gust with Arrows/WASD or Swipe to glide until hitting a post, wall, or ink blot.\nWrap inside the 30–80 green tension band — watch Warm/Cool air and spreading ink!',
+        {
+          fontSize: '13px',
+          color: '#e8d4b5',
+          align: 'center',
+          lineSpacing: 4,
+        }
+      )
+      .setOrigin(0.5);
+  }
+
+  private renderStudioTabs(): void {
+    this.tabsContainer.removeAll(true);
+    const { width } = this.scale;
+    const tabW = 172;
+    const gap = 10;
+    const totalW = STUDIOS.length * tabW + (STUDIOS.length - 1) * gap;
+    const startX = (width - totalW) / 2;
+    const y = 106;
+
+    STUDIOS.forEach((studio, idx) => {
+      const x = startX + idx * (tabW + gap);
+      const active = studio.id === this.selectedStudio;
+
+      const bg = this.add.graphics();
+      bg.fillStyle(active ? 0x4d311f : 0x2c1d14, 1);
+      bg.lineStyle(2, active ? 0xd93829 : 0x6b4b30, 1);
+      bg.fillRoundedRect(x, y, tabW, 50, 8);
+      bg.strokeRoundedRect(x, y, tabW, 50, 8);
+
+      const label = this.add
+        .text(x + tabW / 2, y + 17, `${studio.id}. ${studio.name}`, {
+          fontSize: '12px',
+          fontStyle: 'bold',
+          color: active ? '#f6e7cb' : '#ccb28e',
+        })
+        .setOrigin(0.5);
+
+      const studioPhases = PHASES.filter((p) => p.level === studio.id);
+      const studioStars = studioPhases.reduce(
+        (acc, p) => acc + (this.progress[p.id]?.bestStars ?? 0),
+        0
+      );
+      const sub = this.add
+        .text(x + tabW / 2, y + 35, `★ ${studioStars}/${studioPhases.length * 3}`, {
+          fontSize: '11px',
+          color: active ? '#eab308' : '#9c7f5c',
+        })
+        .setOrigin(0.5);
+
+      const hit = this.add
+        .zone(x + tabW / 2, y + 25, tabW, 50)
+        .setInteractive({ useHandCursor: true });
+      hit.on('pointerdown', () => {
+        if (this.selectedStudio !== studio.id) {
+          this.selectedStudio = studio.id;
+          this.renderStudioTabs();
+          this.renderPhaseCards();
+        }
+      });
+
+      this.tabsContainer.add([bg, label, sub, hit]);
+    });
+  }
+
+  private renderPhaseCards(): void {
+    this.cardsContainer.removeAll(true);
+    const { width } = this.scale;
+    const studioMeta = STUDIOS.find((s) => s.id === this.selectedStudio)!;
+    const studioPhases = PHASES.filter((p) => p.level === this.selectedStudio);
+
+    const sub = this.add
+      .text(
+        width / 2,
+        180,
+        `Level ${studioMeta.id}: ${studioMeta.name} — ${studioMeta.subtitle}`,
+        {
+          fontSize: '15px',
+          fontStyle: 'bold',
+          color: '#f0cfa0',
+        }
+      )
+      .setOrigin(0.5);
+    this.cardsContainer.add(sub);
+
+    const cols = 2;
+    const cardW = 400;
+    const cardH = 166;
+    const gapX = 24;
+    const gapY = 20;
+    const gridW = cols * cardW + gapX;
+    const startX = (width - gridW) / 2;
+    const startY = 212;
+
+    studioPhases.forEach((phase, i) => {
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      const x = startX + col * (cardW + gapX);
+      const y = startY + row * (cardH + gapY);
+      const saved = this.progress[phase.id];
+      const stars = saved?.bestStars ?? 0;
+
+      const card = this.add.graphics();
+      card.fillStyle(0xf2e3c6, 1);
+      card.lineStyle(2.5, stars > 0 ? 0xeab308 : 0x7c5938, 1);
+      card.fillRoundedRect(x, y, cardW, cardH, 12);
+      card.strokeRoundedRect(x, y, cardW, cardH, 12);
+
+      const badge = this.add
+        .text(x + 18, y + 16, `PHASE ${phase.id} · ${phase.seamPattern.toUpperCase()}`, {
+          fontSize: '11px',
+          fontStyle: 'bold',
+          color: '#9a3412',
+        })
+        .setOrigin(0, 0);
+
+      const title = this.add
+        .text(x + 18, y + 36, phase.name, {
+          fontSize: '20px',
+          fontStyle: 'bold',
+          color: '#2b1b12',
+        })
+        .setOrigin(0, 0);
+
+      const cycleStr = phase.tempCycle
+        ? `${phase.tempCycle.warmSec}s/${phase.tempCycle.coolSec}s cycle`
+        : 'Steady room';
+      const blotStr =
+        phase.blots.length > 0
+          ? `${phase.blots.length} blot${phase.blots.length > 1 ? 's' : ''} (${phase.blots[0].spreadIntervalSec}s)`
+          : 'No ink';
+      const info = this.add
+        .text(
+          x + 18,
+          y + 68,
+          `${phase.posts.length} posts · Spool ${phase.spool} · ${cycleStr} · ${blotStr}`,
+          {
+            fontSize: '13px',
+            color: '#5c402d',
+          }
+        )
+        .setOrigin(0, 0);
+
+      const extras: string[] = [];
+      if (phase.blotterPads.length > 0) extras.push(`${phase.blotterPads.length} blotter pads`);
+      if (phase.oneWayTiles.length > 0) extras.push('one-way gusts');
+      if (phase.alternateStart) extras.push('2 start points');
+      if (phase.posts.some((p) => p.requiredWraps >= 3)) extras.push('3-wrap posts');
+
+      const extraTxt = this.add
+        .text(
+          x + 18,
+          y + 90,
+          extras.length > 0 ? extras.join(' · ') : `${phase.cols}×${phase.rows} parchment`,
+          {
+            fontSize: '12px',
+            color: '#7c5938',
+          }
+        )
+        .setOrigin(0, 0);
+
+      const starStr = [1, 2, 3].map((s) => (s <= stars ? '★' : '☆')).join(' ');
+      const starTxt = this.add
+        .text(x + 18, y + 124, starStr, {
+          fontSize: '21px',
+          color: stars > 0 ? '#d97706' : '#b89f7d',
+        })
+        .setOrigin(0, 0);
+
+      const playTxt = this.add
+        .text(x + cardW - 18, y + 130, 'STITCH ▶', {
+          fontSize: '14px',
+          fontStyle: 'bold',
+          color: '#b91c1c',
+        })
+        .setOrigin(1, 0);
+
+      const hit = this.add
+        .zone(x + cardW / 2, y + cardH / 2, cardW, cardH)
+        .setInteractive({ useHandCursor: true });
+
+      hit.on('pointerover', () => {
+        card.clear();
+        card.fillStyle(0xfaf0dc, 1);
+        card.lineStyle(3, 0xd93829, 1);
+        card.fillRoundedRect(x, y, cardW, cardH, 12);
+        card.strokeRoundedRect(x, y, cardW, cardH, 12);
+      });
+      hit.on('pointerout', () => {
+        card.clear();
+        card.fillStyle(0xf2e3c6, 1);
+        card.lineStyle(2.5, stars > 0 ? 0xeab308 : 0x7c5938, 1);
+        card.fillRoundedRect(x, y, cardW, cardH, 12);
+        card.strokeRoundedRect(x, y, cardW, cardH, 12);
+      });
+      hit.on('pointerdown', () => {
+        this.scene.start('GameScene', { phaseId: phase.id });
+      });
+
+      this.cardsContainer.add([
+        card,
+        badge,
+        title,
+        info,
+        extraTxt,
+        starTxt,
+        playTxt,
+        hit,
+      ]);
+    });
+  }
+}
