@@ -28,3 +28,7 @@ npm run build
 - `src/scenes/` — Phaser 3 `TitleScene` and `GameScene` with warm/cool tints, thread sag, blotter pads, one-way gusts, and 1-second ink warnings.
 - `src/audio/` — Procedural Web Audio SFX.
 - `tests/` — Vitest unit tests and 20-phase `>= 15%` spool solvability verification.
+## About the Game
+
+Calligraphy Bobbin is a 2D game project.
+It provides an interactive gaming experience.
