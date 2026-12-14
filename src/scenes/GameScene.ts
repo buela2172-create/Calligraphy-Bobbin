@@ -40,6 +40,12 @@ interface SparkParticle {
   kind: 'circle' | 'stroke';
 }
 
+interface WindStreak {
+  points: Point[];
+  life: number;
+  maxLife: number;
+}
+
 export class GameScene extends Phaser.Scene {
   private phase!: PhaseDef;
   private state!: PhaseState;
@@ -81,6 +87,9 @@ export class GameScene extends Phaser.Scene {
   private previewLabel!: Phaser.GameObjects.Text;
   private previewBadgeBg!: Phaser.GameObjects.Graphics;
   private particles: SparkParticle[] = [];
+  private windStreaks: WindStreak[] = [];
+  private lastGustDir: Direction | null = null;
+  private compassPulse = 0;
   private prevImminentCount = 0;
 
   constructor() {
@@ -96,6 +105,9 @@ export class GameScene extends Phaser.Scene {
     this.snapShakeTimer = 0;
     this.previewDir = null;
     this.particles = [];
+    this.windStreaks = [];
+    this.lastGustDir = null;
+    this.compassPulse = 0;
     this.prevImminentCount = 0;
     this.bestRecord = loadProgress()[this.phase.id];
   }
@@ -652,11 +664,22 @@ export class GameScene extends Phaser.Scene {
 
   private handleGust(dir: Direction): void {
     if (this.state.status !== 'playing') return;
+    const prevRig = { ...this.state.rigPos };
     const outcome = applyGust(this.state, dir);
     this.state = outcome.state;
 
+    if (outcome.moved || outcome.wrapped) {
+      this.lastGustDir = dir;
+      this.compassPulse = 1;
+    }
+
     if (outcome.moved) {
       soundFX.playGustWhoosh(outcome.cellsMoved);
+      this.windStreaks.push({
+        points: [prevRig, ...outcome.pathSteps].map((p) => this.cellCenter(p)),
+        life: 0.42,
+        maxLife: 0.42,
+      });
     }
     if (outcome.absorbedBlot) {
       soundFX.playBlotterAbsorb();
@@ -786,6 +809,15 @@ export class GameScene extends Phaser.Scene {
 
     if (this.snapShakeTimer > 0) {
       this.snapShakeTimer = Math.max(0, this.snapShakeTimer - dtSec);
+    }
+    if (this.compassPulse > 0) {
+      this.compassPulse = Math.max(0, this.compassPulse - dtSec * 2.5);
+    }
+    for (let i = this.windStreaks.length - 1; i >= 0; i--) {
+      this.windStreaks[i].life -= dtSec;
+      if (this.windStreaks[i].life <= 0) {
+        this.windStreaks.splice(i, 1);
+      }
     }
 
     // Fixed-step 60 TPS update loop for deterministic temperature & ink spread
@@ -938,6 +970,57 @@ export class GameScene extends Phaser.Scene {
       t > 85 ? 0xef4444 : inGreen ? 0x4ade80 : t > GREEN_MAX ? 0xf59e0b : 0x38bdf8;
     mg.fillStyle(fillColor, pulseAlpha);
     mg.fillRect(barX + 4, markerY - 4, barW - 8, 8);
+
+    // Scriptorium Compass Rose in D-pad center
+    this.drawCompassRose(mg, width - 114, 468);
+  }
+
+  private drawCompassRose(
+    mg: Phaser.GameObjects.Graphics,
+    cx: number,
+    cy: number
+  ): void {
+    const r = 15;
+    mg.fillStyle(0x1b110c, 0.9);
+    mg.lineStyle(1.5, 0x8a6440, 0.85);
+    mg.fillCircle(cx, cy, r);
+    mg.strokeCircle(cx, cy, r);
+
+    // Cardinal tick marks
+    mg.lineStyle(1, 0xa88e6d, 0.55);
+    mg.lineBetween(cx, cy - r + 2, cx, cy - r + 5);
+    mg.lineBetween(cx, cy + r - 2, cx, cy + r - 5);
+    mg.lineBetween(cx - r + 2, cy, cx - r + 5, cy);
+    mg.lineBetween(cx + r - 2, cy, cx + r - 5, cy);
+
+    const activeDir = this.previewDir ?? this.lastGustDir;
+    if (!activeDir) {
+      mg.fillStyle(0x8a6440, 0.7);
+      mg.fillCircle(cx, cy, 2.5);
+      return;
+    }
+
+    const d = dirDelta(activeDir);
+    const angle = Math.atan2(d.y, d.x);
+    const tip = 11 + this.compassPulse * 2;
+    const base = 5;
+    const needleColor = this.previewDir
+      ? 0x4ade80
+      : this.compassPulse > 0
+        ? 0xfef08a
+        : 0xeab308;
+
+    mg.fillStyle(needleColor, 0.95);
+    mg.fillTriangle(
+      cx + Math.cos(angle) * tip,
+      cy + Math.sin(angle) * tip,
+      cx + Math.cos(angle + 2.3) * base,
+      cy + Math.sin(angle + 2.3) * base,
+      cx + Math.cos(angle - 2.3) * base,
+      cy + Math.sin(angle - 2.3) * base
+    );
+    mg.fillStyle(0x7c5938, 0.85);
+    mg.fillCircle(cx, cy, 2.2);
   }
 
   private drawDynamicScene(): void {
@@ -1048,6 +1131,28 @@ export class GameScene extends Phaser.Scene {
       dg.fillCircle(c.x, c.y, this.cellSize * 0.42 + ripple * 0.4);
       dg.fillStyle(0x2d1f1b, 0.65);
       dg.fillCircle(c.x - 5, c.y - 4, this.cellSize * 0.22);
+    }
+
+    // 5.5 Fleeting parchment wind streaks from recent gusts
+    for (const streak of this.windStreaks) {
+      if (streak.points.length < 2) continue;
+      const alpha = Math.max(0, streak.life / streak.maxLife);
+      for (const offset of [-6, 0, 6]) {
+        dg.lineStyle(
+          offset === 0 ? 3 : 1.5,
+          offset === 0 ? 0xfef3c7 : 0xd97706,
+          alpha * (offset === 0 ? 0.55 : 0.32)
+        );
+        dg.beginPath();
+        dg.moveTo(streak.points[0].x + offset * 0.5, streak.points[0].y + offset * 0.5);
+        for (let i = 1; i < streak.points.length; i++) {
+          dg.lineTo(
+            streak.points[i].x + offset * 0.5,
+            streak.points[i].y + offset * 0.5
+          );
+        }
+        dg.strokePath();
+      }
     }
 
     // 6. Stitched seam trail (vermilion while active, gold when all complete)
