@@ -2,7 +2,11 @@ import Phaser from 'phaser';
 import { soundFX } from '../audio/SoundFX';
 import type { ProgressMap } from '../core/types';
 import { PHASES, STUDIOS } from '../levels';
-import { getTotalStars, loadProgress } from '../storage/progress';
+import {
+  getCampaignSummary,
+  getStudioStatus,
+  loadProgress,
+} from '../storage/progress';
 
 export class TitleScene extends Phaser.Scene {
   private selectedStudio = 1;
@@ -54,13 +58,51 @@ export class TitleScene extends Phaser.Scene {
       )
       .setOrigin(0.5);
 
-    const totalStars = getTotalStars(this.progress);
-    const maxStars = PHASES.length * 3;
+    const summary = getCampaignSummary(this.progress, PHASES);
     this.add
-      .text(width - 28, 38, `★ ${totalStars} / ${maxStars}`, {
-        fontSize: '16px',
+      .text(
+        width - 28,
+        24,
+        `★ ${summary.totalStars}/${summary.maxStars} · ${summary.clearedCount}/${summary.totalPhases} Phases`,
+        {
+          fontSize: '14px',
+          fontStyle: 'bold',
+          color: '#eab308',
+        }
+      )
+      .setOrigin(1, 0.5);
+
+    const barW = 150;
+    const barH = 10;
+    const barX = width - 28 - barW;
+    const barY = 40;
+    const progG = this.add.graphics();
+    progG.fillStyle(0x1b110c, 1);
+    progG.lineStyle(1, 0x7c5938, 1);
+    progG.fillRoundedRect(barX, barY, barW, barH, 5);
+    progG.strokeRoundedRect(barX, barY, barW, barH, 5);
+    if (summary.totalStars > 0) {
+      const fillW = Math.max(
+        6,
+        Math.round((summary.totalStars / summary.maxStars) * (barW - 2))
+      );
+      progG.fillStyle(
+        summary.totalStars === summary.maxStars ? 0xfef08a : 0xeab308,
+        1
+      );
+      progG.fillRoundedRect(barX + 1, barY + 1, fillW, barH - 2, 4);
+    }
+
+    const pctLabel =
+      summary.totalStars === summary.maxStars
+        ? 'MASTER SCRIBE · 100%'
+        : `Campaign ${summary.pct}%`;
+    this.add
+      .text(width - 28, 60, pctLabel, {
+        fontSize: '11px',
         fontStyle: 'bold',
-        color: '#eab308',
+        color:
+          summary.totalStars === summary.maxStars ? '#fef08a' : '#d9b98c',
       })
       .setOrigin(1, 0.5);
 
@@ -160,17 +202,41 @@ export class TitleScene extends Phaser.Scene {
         })
         .setOrigin(0.5);
 
-      const studioPhases = PHASES.filter((p) => p.level === studio.id);
-      const studioStars = studioPhases.reduce(
-        (acc, p) => acc + (this.progress[p.id]?.bestStars ?? 0),
-        0
-      );
+      const studioStatus = getStudioStatus(this.progress, PHASES, studio.id);
       const sub = this.add
-        .text(x + tabW / 2, y + 35, `★ ${studioStars}/${studioPhases.length * 3}`, {
-          fontSize: '11px',
-          color: active ? '#eab308' : '#9c7f5c',
-        })
+        .text(
+          x + tabW / 2 - (studioStatus.allCleared ? 8 : 0),
+          y + 35,
+          `★ ${studioStatus.stars}/${studioStatus.maxStars} · ${studioStatus.clearedCount}/${studioStatus.totalCount}`,
+          {
+            fontSize: '11px',
+            color: active ? '#eab308' : '#9c7f5c',
+          }
+        )
         .setOrigin(0.5);
+
+      const sealObjs: Phaser.GameObjects.GameObject[] = [];
+      if (studioStatus.allCleared) {
+        const sealX = x + tabW - 16;
+        const sealY = y + 35;
+        const seal = this.add.graphics();
+        seal.fillStyle(studioStatus.mastered ? 0xca8a04 : 0xb91c1c, 1);
+        seal.lineStyle(
+          1.5,
+          studioStatus.mastered ? 0xfef08a : 0xfca5a5,
+          1
+        );
+        seal.fillCircle(sealX, sealY, 8);
+        seal.strokeCircle(sealX, sealY, 8);
+        const sealTxt = this.add
+          .text(sealX, sealY, studioStatus.mastered ? '★' : '✓', {
+            fontSize: '10px',
+            fontStyle: 'bold',
+            color: '#fff8eb',
+          })
+          .setOrigin(0.5);
+        sealObjs.push(seal, sealTxt);
+      }
 
       const hit = this.add
         .zone(x + tabW / 2, y + 25, tabW, 50)
@@ -183,7 +249,7 @@ export class TitleScene extends Phaser.Scene {
         }
       });
 
-      this.tabsContainer.add([bg, label, sub, hit]);
+      this.tabsContainer.add([bg, label, sub, ...sealObjs, hit]);
     });
   }
 

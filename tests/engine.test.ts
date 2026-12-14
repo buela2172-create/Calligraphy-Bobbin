@@ -13,7 +13,8 @@ import {
   undoGust,
   waitStep,
 } from '../src/core/engine';
-import type { PhaseDef } from '../src/core/types';
+import type { PhaseDef, ProgressMap } from '../src/core/types';
+import { getCampaignSummary, getStudioStatus } from '../src/storage/progress';
 
 function makePhase(overrides: Partial<PhaseDef> = {}): PhaseDef {
   return {
@@ -258,5 +259,38 @@ describe('Calligraphy Bobbin 60 TPS engine', () => {
     expect(undone.tick).toBe(TICKS_PER_SEC);
     expect(undone.tension).toBeCloseTo(46, 1);
     expect(undone.history).toHaveLength(1);
+  });
+
+  it('summarizes campaign progress and studio completion/mastery seals', () => {
+    const phases = [
+      makePhase({ id: 1, level: 1 }),
+      makePhase({ id: 2, level: 1 }),
+      makePhase({ id: 5, level: 2 }),
+      makePhase({ id: 6, level: 2 }),
+    ];
+    const progress: ProgressMap = {
+      1: { bestStars: 3, bestSpoolLeft: 20 },
+      2: { bestStars: 3, bestSpoolLeft: 18 },
+      5: { bestStars: 2, bestSpoolLeft: 10 },
+    };
+
+    const summary = getCampaignSummary(progress, phases);
+    expect(summary).toEqual({
+      clearedCount: 3,
+      totalPhases: 4,
+      totalStars: 8,
+      maxStars: 12,
+      pct: 67,
+    });
+
+    const studio1 = getStudioStatus(progress, phases, 1);
+    expect(studio1.allCleared).toBe(true);
+    expect(studio1.mastered).toBe(true);
+    expect(studio1.stars).toBe(6);
+
+    const studio2 = getStudioStatus(progress, phases, 2);
+    expect(studio2.allCleared).toBe(false);
+    expect(studio2.mastered).toBe(false);
+    expect(studio2.clearedCount).toBe(1);
   });
 });
