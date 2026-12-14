@@ -16,6 +16,7 @@ import {
   previewGust,
   switchStartPoint,
   undoGust,
+  waitStep,
 } from '../core/engine';
 import type {
   Direction,
@@ -331,14 +332,17 @@ export class GameScene extends Phaser.Scene {
       .text(24, height - 42, '', {
         fontSize: '14px',
         color: '#f2dec0',
-        wordWrap: { width: width - 300 },
+        wordWrap: { width: width - 390 },
       })
       .setOrigin(0, 0.5);
 
-    this.makeButton(width - 236, height - 62, 100, 42, '↩ Undo', 0x4b3122, () =>
+    this.makeButton(width - 348, height - 62, 102, 42, '⏱ Wait 1s', 0x3b4252, () =>
+      this.handleWait()
+    );
+    this.makeButton(width - 234, height - 62, 98, 42, '↩ Undo', 0x4b3122, () =>
       this.handleUndo()
     );
-    this.makeButton(width - 122, height - 62, 100, 42, '⟳ Restart', 0x6b2626, () =>
+    this.makeButton(width - 124, height - 62, 102, 42, '⟳ Restart', 0x6b2626, () =>
       this.scene.restart({ phaseId: this.phase.id })
     );
   }
@@ -568,6 +572,10 @@ export class GameScene extends Phaser.Scene {
       }
 
       switch (event.key) {
+        case ' ':
+          event.preventDefault();
+          this.handleWait();
+          break;
         case 'z':
         case 'Z':
         case 'Backspace':
@@ -690,6 +698,34 @@ export class GameScene extends Phaser.Scene {
     this.refreshHUD();
   }
 
+  private handleWait(): void {
+    if (this.state.status !== 'playing') return;
+    this.state = waitStep(this.state, 1);
+    if (this.state.status === 'lost') {
+      soundFX.playSnap();
+      this.spawnInkLossBursts();
+      this.showEndModal(false);
+    } else {
+      soundFX.playGustWhoosh(1);
+    }
+    this.refreshHUD();
+  }
+
+  private spawnInkLossBursts(): void {
+    for (const post of this.state.posts) {
+      if (post.remainingWraps > 0) {
+        this.spawnBurst(
+          this.cellCenter(post),
+          [0x1b1210, 0x2d1f1b, 0x991b1b],
+          10,
+          75,
+          'circle',
+          0.55
+        );
+      }
+    }
+  }
+
   private handleUndo(): void {
     if (this.state.history.length === 0) return;
     this.state = undoGust(this.state);
@@ -720,18 +756,7 @@ export class GameScene extends Phaser.Scene {
         this.state = advanceTicks(this.state, ticksToRun);
         if (this.state.status === 'lost') {
           soundFX.playSnap();
-          for (const post of this.state.posts) {
-            if (post.remainingWraps > 0) {
-              this.spawnBurst(
-                this.cellCenter(post),
-                [0x1b1210, 0x2d1f1b, 0x991b1b],
-                10,
-                75,
-                'circle',
-                0.55
-              );
-            }
-          }
+          this.spawnInkLossBursts();
           this.showEndModal(false);
         } else if (
           prevMode !== getTempPhaseInfo(this.phase, this.state.tick).mode

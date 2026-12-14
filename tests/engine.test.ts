@@ -11,6 +11,7 @@ import {
   previewGust,
   switchStartPoint,
   undoGust,
+  waitStep,
 } from '../src/core/engine';
 import type { PhaseDef } from '../src/core/types';
 
@@ -229,5 +230,33 @@ describe('Calligraphy Bobbin 60 TPS engine', () => {
     expect(state.rigPos).toEqual({ x: 0, y: 1 });
     expect(state.spool).toBe(40);
     expect(state.posts[0].remainingWraps).toBe(1);
+  });
+
+  it('records waitStep in undo history and restores tick, tension, and playing status', () => {
+    const phase = makePhase({
+      initialTension: 50,
+      tempCycle: { warmSec: 5, coolSec: 5, startPhase: 'warm' },
+      posts: [{ x: 3, y: 2, requiredWraps: 1 }],
+      blots: [{ x: 4, y: 2, spreadIntervalSec: 1 }],
+    });
+    let state = createInitialState(phase);
+
+    // Wait 1s in warm mode: -4 tension, +60 ticks, pushed to history
+    state = waitStep(state, 1);
+    expect(state.tick).toBe(TICKS_PER_SEC);
+    expect(state.tension).toBeCloseTo(46, 1);
+    expect(state.history).toHaveLength(1);
+
+    // Waiting 3 more seconds allows blot to reach post (3,2) and lose
+    state = waitStep(state, 3);
+    expect(state.status).toBe('lost');
+    expect(state.history).toHaveLength(2);
+
+    // Undo restores playing state before the fatal wait
+    const undone = undoGust(state);
+    expect(undone.status).toBe('playing');
+    expect(undone.tick).toBe(TICKS_PER_SEC);
+    expect(undone.tension).toBeCloseTo(46, 1);
+    expect(undone.history).toHaveLength(1);
   });
 });

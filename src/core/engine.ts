@@ -525,6 +525,22 @@ export function previewGust(state: PhaseState, dir: Direction): GustPreview {
   };
 }
 
+export function waitStep(state: PhaseState, seconds = 1): PhaseState {
+  if (state.status !== 'playing' || seconds <= 0) return state;
+  const snapshot = cloneSnapshot(state);
+  const ticks = Math.max(1, Math.round(seconds * TICKS_PER_SEC));
+  const advanced = advanceTicks(state, ticks);
+  const msg =
+    advanced.status === 'lost'
+      ? advanced.lastMessage
+      : `Held breath ${seconds}s — tension ${Math.round(advanced.tension)}.`;
+  return {
+    ...advanced,
+    lastMessage: msg,
+    history: [...state.history, snapshot],
+  };
+}
+
 export function undoGust(state: PhaseState): PhaseState {
   if (state.history.length === 0) return state;
   const prev = state.history[state.history.length - 1];
@@ -540,7 +556,7 @@ export function undoGust(state: PhaseState): PhaseState {
     usedPadIndices: [...prev.usedPadIndices],
     seamTrail: prev.seamTrail.map((p) => ({ ...p })),
     status: 'playing',
-    lastMessage: 'Undid last gust.',
+    lastMessage: 'Undid last step.',
     history: state.history.slice(0, -1),
   };
 }
