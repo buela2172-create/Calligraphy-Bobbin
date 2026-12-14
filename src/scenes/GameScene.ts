@@ -20,6 +20,18 @@ import type { Direction, PhaseDef, PhaseState, Point } from '../core/types';
 import { getPhaseById, PHASES } from '../levels';
 import { savePhaseWin } from '../storage/progress';
 
+interface SparkParticle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  maxLife: number;
+  size: number;
+  color: number;
+  kind: 'circle' | 'stroke';
+}
+
 export class GameScene extends Phaser.Scene {
   private phase!: PhaseDef;
   private state!: PhaseState;
@@ -56,6 +68,7 @@ export class GameScene extends Phaser.Scene {
   private previewDir: Direction | null = null;
   private previewLabel!: Phaser.GameObjects.Text;
   private previewBadgeBg!: Phaser.GameObjects.Graphics;
+  private particles: SparkParticle[] = [];
 
   constructor() {
     super({ key: 'GameScene' });
@@ -69,6 +82,7 @@ export class GameScene extends Phaser.Scene {
     this.swipeStart = null;
     this.snapShakeTimer = 0;
     this.previewDir = null;
+    this.particles = [];
   }
 
   public create(): void {
@@ -574,18 +588,61 @@ export class GameScene extends Phaser.Scene {
     }
     if (outcome.absorbedBlot) {
       soundFX.playBlotterAbsorb();
+      this.spawnBurst(
+        this.cellCenter(this.state.rigPos),
+        [0x22c55e, 0x4ade80, 0x1b1210],
+        12,
+        85,
+        'circle',
+        0.5
+      );
     }
     if (outcome.wrapped) {
+      const fxPos = this.cellCenter(outcome.targetPost ?? this.state.rigPos);
       if (outcome.wrapResult === 'success') {
         soundFX.playThreadWrap();
+        const finishedPost = outcome.targetPost
+          ? this.state.posts.some(
+              (p) =>
+                p.x === outcome.targetPost!.x &&
+                p.y === outcome.targetPost!.y &&
+                p.remainingWraps === 0
+            )
+          : false;
+        this.spawnBurst(
+          fxPos,
+          [0xfef08a, 0xf59e0b, 0xd93829],
+          finishedPost ? 18 : 11,
+          finishedPost ? 115 : 85,
+          'stroke',
+          0.48
+        );
       } else if (
         outcome.wrapResult === 'slip-loose' ||
         outcome.wrapResult === 'slip-tight'
       ) {
         soundFX.playSlip();
+        this.spawnBurst(
+          fxPos,
+          outcome.wrapResult === 'slip-loose'
+            ? [0x60a5fa, 0x93c5fd]
+            : [0xfbbf24, 0xf97316],
+          8,
+          65,
+          'stroke',
+          0.36
+        );
       } else if (outcome.wrapResult === 'snap') {
         soundFX.playSnap();
         this.snapShakeTimer = 0.25;
+        this.spawnBurst(
+          fxPos,
+          [0xef4444, 0xf97316, 0xfef3c7],
+          16,
+          130,
+          'stroke',
+          0.52
+        );
       }
     }
 
@@ -593,6 +650,16 @@ export class GameScene extends Phaser.Scene {
       const stars = calculateStars(this.state.spool, this.phase.spool);
       savePhaseWin(this.phase.id, stars, this.state.spool);
       soundFX.playSeamSweepWin();
+      for (const post of this.state.posts) {
+        this.spawnBurst(
+          this.cellCenter(post),
+          [0xfef08a, 0xeab308, 0xd93829],
+          10,
+          100,
+          'stroke',
+          0.65
+        );
+      }
       this.showEndModal(true, stars);
     } else if (this.state.status === 'lost') {
       soundFX.playSnap();
@@ -632,6 +699,18 @@ export class GameScene extends Phaser.Scene {
         this.state = advanceTicks(this.state, ticksToRun);
         if (this.state.status === 'lost') {
           soundFX.playSnap();
+          for (const post of this.state.posts) {
+            if (post.remainingWraps > 0) {
+              this.spawnBurst(
+                this.cellCenter(post),
+                [0x1b1210, 0x2d1f1b, 0x991b1b],
+                10,
+                75,
+                'circle',
+                0.55
+              );
+            }
+          }
           this.showEndModal(false);
         } else if (
           prevMode !== getTempPhaseInfo(this.phase, this.state.tick).mode
@@ -641,6 +720,7 @@ export class GameScene extends Phaser.Scene {
       }
     }
 
+    this.updateParticles(dtSec);
     this.drawDynamicScene();
     this.refreshTelemetry();
   }
@@ -921,6 +1001,70 @@ export class GameScene extends Phaser.Scene {
 
     // 9. Gust Path & Wrap Outcome Preview
     this.drawGustPreview(dg);
+
+    // 10. Calligraphic Sparks & Ink Splash Particles
+    this.drawParticles(dg);
+  }
+
+  private spawnBurst(
+    origin: Point,
+    palette: number[],
+    count: number,
+    speed: number,
+    kind: SparkParticle['kind'],
+    maxLife = 0.45
+  ): void {
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
+      const mag = speed * (0.45 + Math.random() * 0.7);
+      this.particles.push({
+        x: origin.x,
+        y: origin.y,
+        vx: Math.cos(angle) * mag,
+        vy: Math.sin(angle) * mag,
+        life: maxLife,
+        maxLife,
+        size: kind === 'stroke' ? 5 + Math.random() * 5 : 2.5 + Math.random() * 3,
+        color: palette[i % palette.length],
+        kind,
+      });
+    }
+  }
+
+  private updateParticles(dtSec: number): void {
+    if (this.particles.length === 0) return;
+    const drag = Math.pow(0.08, dtSec);
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.life -= dtSec;
+      if (p.life <= 0) {
+        this.particles.splice(i, 1);
+        continue;
+      }
+      p.x += p.vx * dtSec;
+      p.y += p.vy * dtSec;
+      p.vx *= drag;
+      p.vy *= drag;
+      if (p.kind === 'circle') {
+        p.vy += 40 * dtSec;
+      }
+    }
+  }
+
+  private drawParticles(dg: Phaser.GameObjects.Graphics): void {
+    for (const p of this.particles) {
+      const alpha = Math.max(0, p.life / p.maxLife);
+      if (p.kind === 'circle') {
+        dg.fillStyle(p.color, alpha * 0.9);
+        dg.fillCircle(p.x, p.y, p.size * (0.5 + 0.5 * alpha));
+      } else {
+        const len = Math.hypot(p.vx, p.vy) || 1;
+        const ux = (p.vx / len) * p.size;
+        const uy = (p.vy / len) * p.size;
+        dg.lineStyle(2.2, p.color, alpha);
+        dg.lineBetween(p.x - ux * 0.4, p.y - uy * 0.4, p.x + ux, p.y + uy);
+      }
+    }
   }
 
   private drawDashedLine(
