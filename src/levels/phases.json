@@ -1,0 +1,1888 @@
+[
+  {
+    "id": 1,
+    "level": 1,
+    "studioName": "Parchment Studio",
+    "name": "Straight Seam",
+    "seamPattern": "Straight seam",
+    "cols": 7,
+    "rows": 5,
+    "start": {
+      "x": 0,
+      "y": 2
+    },
+    "spool": 40,
+    "initialTension": 40,
+    "tempCycle": null,
+    "posts": [
+      {
+        "x": 2,
+        "y": 2,
+        "requiredWraps": 1
+      },
+      {
+        "x": 4,
+        "y": 2,
+        "requiredWraps": 1
+      },
+      {
+        "x": 6,
+        "y": 1,
+        "requiredWraps": 1
+      }
+    ],
+    "walls": [
+      {
+        "x": 5,
+        "y": 0
+      }
+    ],
+    "blots": [],
+    "blotterPads": [],
+    "oneWayTiles": [],
+    "hint": "Gust Right, Up, Right, Down, Right to wind all 3 posts."
+  },
+  {
+    "id": 2,
+    "level": 1,
+    "studioName": "Parchment Studio",
+    "name": "Zigzag Seam",
+    "seamPattern": "Zigzag seam",
+    "cols": 7,
+    "rows": 6,
+    "start": {
+      "x": 0,
+      "y": 1
+    },
+    "spool": 45,
+    "initialTension": 35,
+    "tempCycle": null,
+    "posts": [
+      {
+        "x": 3,
+        "y": 1,
+        "requiredWraps": 2
+      },
+      {
+        "x": 2,
+        "y": 4,
+        "requiredWraps": 1
+      },
+      {
+        "x": 5,
+        "y": 3,
+        "requiredWraps": 2
+      },
+      {
+        "x": 4,
+        "y": 0,
+        "requiredWraps": 1
+      }
+    ],
+    "walls": [],
+    "blots": [],
+    "blotterPads": [],
+    "oneWayTiles": [],
+    "hint": "Posts with '2' need two gusts against them to finish winding."
+  },
+  {
+    "id": 3,
+    "level": 1,
+    "studioName": "Parchment Studio",
+    "name": "Cross Seam",
+    "seamPattern": "Cross seam",
+    "cols": 7,
+    "rows": 7,
+    "start": {
+      "x": 6,
+      "y": 1
+    },
+    "spool": 50,
+    "initialTension": 40,
+    "tempCycle": null,
+    "posts": [
+      {
+        "x": 3,
+        "y": 1,
+        "requiredWraps": 1
+      },
+      {
+        "x": 3,
+        "y": 3,
+        "requiredWraps": 2
+      },
+      {
+        "x": 5,
+        "y": 3,
+        "requiredWraps": 1
+      },
+      {
+        "x": 3,
+        "y": 5,
+        "requiredWraps": 1
+      },
+      {
+        "x": 1,
+        "y": 3,
+        "requiredWraps": 1
+      }
+    ],
+    "walls": [
+      {
+        "x": 4,
+        "y": 4
+      },
+      {
+        "x": 2,
+        "y": 6
+      },
+      {
+        "x": 0,
+        "y": 2
+      }
+    ],
+    "blots": [],
+    "blotterPads": [],
+    "oneWayTiles": [],
+    "hint": "Keep tension inside the 30–80 green band. Wait if it rises above 80!"
+  },
+  {
+    "id": 4,
+    "level": 1,
+    "studioName": "Parchment Studio",
+    "name": "Border Seam",
+    "seamPattern": "Border seam",
+    "cols": 7,
+    "rows": 7,
+    "start": {
+      "x": 1,
+      "y": 1
+    },
+    "spool": 55,
+    "initialTension": 35,
+    "tempCycle": null,
+    "posts": [
+      {
+        "x": 3,
+        "y": 1,
+        "requiredWraps": 1
+      },
+      {
+        "x": 5,
+        "y": 2,
+        "requiredWraps": 1
+      },
+      {
+        "x": 5,
+        "y": 4,
+        "requiredWraps": 2
+      },
+      {
+        "x": 3,
+        "y": 5,
+        "requiredWraps": 1
+      },
+      {
+        "x": 1,
+        "y": 4,
+        "requiredWraps": 1
+      },
+      {
+        "x": 1,
+        "y": 2,
+        "requiredWraps": 1
+      }
+    ],
+    "walls": [
+      {
+        "x": 2,
+        "y": 3
+      },
+      {
+        "x": 4,
+        "y": 5
+      },
+      {
+        "x": 4,
+        "y": 6
+      },
+      {
+        "x": 0,
+        "y": 1
+      }
+    ],
+    "blots": [],
+    "blotterPads": [],
+    "oneWayTiles": [],
+    "hint": "Trace the border loop and pause briefly if tension nears 80."
+  },
+  {
+    "id": 5,
+    "level": 2,
+    "studioName": "Scribe's Loft",
+    "name": "Warm Slack",
+    "seamPattern": "Straight seam",
+    "cols": 8,
+    "rows": 5,
+    "start": {
+      "x": 0,
+      "y": 2
+    },
+    "spool": 50,
+    "initialTension": 70,
+    "tempCycle": {
+      "warmSec": 8,
+      "coolSec": 8,
+      "startPhase": "warm"
+    },
+    "posts": [
+      {
+        "x": 2,
+        "y": 2,
+        "requiredWraps": 1
+      },
+      {
+        "x": 6,
+        "y": 4,
+        "requiredWraps": 1
+      },
+      {
+        "x": 4,
+        "y": 2,
+        "requiredWraps": 1
+      },
+      {
+        "x": 6,
+        "y": 2,
+        "requiredWraps": 1
+      }
+    ],
+    "walls": [
+      {
+        "x": 3,
+        "y": 0
+      },
+      {
+        "x": 7,
+        "y": 1
+      }
+    ],
+    "blots": [],
+    "blotterPads": [],
+    "oneWayTiles": [],
+    "hint": "Warm air loosens tension (-2/s). Wrap before it dips below 30!"
+  },
+  {
+    "id": 6,
+    "level": 2,
+    "studioName": "Scribe's Loft",
+    "name": "Cool Snap",
+    "seamPattern": "Zigzag seam",
+    "cols": 8,
+    "rows": 6,
+    "start": {
+      "x": 0,
+      "y": 1
+    },
+    "spool": 55,
+    "initialTension": 58,
+    "tempCycle": {
+      "warmSec": 8,
+      "coolSec": 8,
+      "startPhase": "cool"
+    },
+    "posts": [
+      {
+        "x": 3,
+        "y": 1,
+        "requiredWraps": 1
+      },
+      {
+        "x": 2,
+        "y": 4,
+        "requiredWraps": 1
+      },
+      {
+        "x": 5,
+        "y": 3,
+        "requiredWraps": 1
+      },
+      {
+        "x": 5,
+        "y": 1,
+        "requiredWraps": 1
+      },
+      {
+        "x": 7,
+        "y": 3,
+        "requiredWraps": 1
+      }
+    ],
+    "walls": [
+      {
+        "x": 4,
+        "y": 0
+      },
+      {
+        "x": 7,
+        "y": 2
+      }
+    ],
+    "blots": [],
+    "blotterPads": [],
+    "oneWayTiles": [],
+    "hint": "Cool air tightens thread (+2/s). Avoid wrapping above 80 or snapping!"
+  },
+  {
+    "id": 7,
+    "level": 2,
+    "studioName": "Scribe's Loft",
+    "name": "Thermal Spiral",
+    "seamPattern": "Spiral seam",
+    "cols": 8,
+    "rows": 7,
+    "start": {
+      "x": 0,
+      "y": 0
+    },
+    "spool": 60,
+    "initialTension": 50,
+    "tempCycle": {
+      "warmSec": 7,
+      "coolSec": 7,
+      "startPhase": "warm"
+    },
+    "posts": [
+      {
+        "x": 6,
+        "y": 0,
+        "requiredWraps": 1
+      },
+      {
+        "x": 6,
+        "y": 5,
+        "requiredWraps": 1
+      },
+      {
+        "x": 1,
+        "y": 5,
+        "requiredWraps": 1
+      },
+      {
+        "x": 1,
+        "y": 2,
+        "requiredWraps": 1
+      },
+      {
+        "x": 4,
+        "y": 2,
+        "requiredWraps": 1
+      },
+      {
+        "x": 4,
+        "y": 4,
+        "requiredWraps": 2
+      }
+    ],
+    "walls": [
+      {
+        "x": 5,
+        "y": 6
+      },
+      {
+        "x": 2,
+        "y": 1
+      }
+    ],
+    "blots": [],
+    "blotterPads": [],
+    "oneWayTiles": [],
+    "hint": "Time your final double-wrap on (4,4) to the 7s/7s cycle."
+  },
+  {
+    "id": 8,
+    "level": 2,
+    "studioName": "Scribe's Loft",
+    "name": "Fast Cycle Border",
+    "seamPattern": "Border seam",
+    "cols": 9,
+    "rows": 7,
+    "start": {
+      "x": 1,
+      "y": 1
+    },
+    "spool": 65,
+    "initialTension": 45,
+    "tempCycle": {
+      "warmSec": 6,
+      "coolSec": 6,
+      "startPhase": "cool"
+    },
+    "posts": [
+      {
+        "x": 1,
+        "y": 2,
+        "requiredWraps": 1
+      },
+      {
+        "x": 4,
+        "y": 1,
+        "requiredWraps": 1
+      },
+      {
+        "x": 7,
+        "y": 2,
+        "requiredWraps": 1
+      },
+      {
+        "x": 7,
+        "y": 4,
+        "requiredWraps": 2
+      },
+      {
+        "x": 1,
+        "y": 4,
+        "requiredWraps": 1
+      },
+      {
+        "x": 4,
+        "y": 5,
+        "requiredWraps": 1
+      },
+      {
+        "x": 5,
+        "y": 5,
+        "requiredWraps": 1
+      }
+    ],
+    "walls": [
+      {
+        "x": 3,
+        "y": 3
+      },
+      {
+        "x": 6,
+        "y": 5
+      },
+      {
+        "x": 2,
+        "y": 6
+      },
+      {
+        "x": 6,
+        "y": 6
+      }
+    ],
+    "blots": [],
+    "blotterPads": [],
+    "oneWayTiles": [],
+    "hint": "6s/6s rapid cycle — wait in Warm if your tension climbs past 80."
+  },
+  {
+    "id": 9,
+    "level": 3,
+    "studioName": "Inkwell Hall",
+    "name": "First Inkwell",
+    "seamPattern": "Straight seam",
+    "cols": 8,
+    "rows": 6,
+    "start": {
+      "x": 0,
+      "y": 1
+    },
+    "spool": 55,
+    "initialTension": 45,
+    "tempCycle": {
+      "warmSec": 8,
+      "coolSec": 8,
+      "startPhase": "warm"
+    },
+    "posts": [
+      {
+        "x": 5,
+        "y": 1,
+        "requiredWraps": 1
+      },
+      {
+        "x": 2,
+        "y": 4,
+        "requiredWraps": 1
+      },
+      {
+        "x": 2,
+        "y": 2,
+        "requiredWraps": 1
+      },
+      {
+        "x": 7,
+        "y": 5,
+        "requiredWraps": 1
+      },
+      {
+        "x": 0,
+        "y": 2,
+        "requiredWraps": 1
+      }
+    ],
+    "walls": [
+      {
+        "x": 4,
+        "y": 5
+      }
+    ],
+    "blots": [
+      {
+        "x": 6,
+        "y": 0,
+        "spreadIntervalSec": 4
+      }
+    ],
+    "blotterPads": [],
+    "oneWayTiles": [],
+    "hint": "Ink spreads every 4s! Wind (5,1) near the blot first."
+  },
+  {
+    "id": 10,
+    "level": 3,
+    "studioName": "Inkwell Hall",
+    "name": "Twin Blots",
+    "seamPattern": "Zigzag seam",
+    "cols": 8,
+    "rows": 6,
+    "start": {
+      "x": 0,
+      "y": 1
+    },
+    "spool": 60,
+    "initialTension": 45,
+    "tempCycle": {
+      "warmSec": 8,
+      "coolSec": 8,
+      "startPhase": "warm"
+    },
+    "posts": [
+      {
+        "x": 5,
+        "y": 1,
+        "requiredWraps": 1
+      },
+      {
+        "x": 1,
+        "y": 4,
+        "requiredWraps": 1
+      },
+      {
+        "x": 3,
+        "y": 3,
+        "requiredWraps": 1
+      },
+      {
+        "x": 7,
+        "y": 4,
+        "requiredWraps": 1
+      },
+      {
+        "x": 5,
+        "y": 3,
+        "requiredWraps": 1
+      },
+      {
+        "x": 5,
+        "y": 5,
+        "requiredWraps": 1
+      }
+    ],
+    "walls": [
+      {
+        "x": 4,
+        "y": 5
+      },
+      {
+        "x": 2,
+        "y": 2
+      },
+      {
+        "x": 6,
+        "y": 2
+      }
+    ],
+    "blots": [
+      {
+        "x": 7,
+        "y": 0,
+        "spreadIntervalSec": 4
+      },
+      {
+        "x": 0,
+        "y": 5,
+        "spreadIntervalSec": 4
+      }
+    ],
+    "blotterPads": [],
+    "oneWayTiles": [],
+    "hint": "Clear (5,1) and (1,4) before either spreading inkwell seals them."
+  },
+  {
+    "id": 11,
+    "level": 3,
+    "studioName": "Inkwell Hall",
+    "name": "Blotter Rescue",
+    "seamPattern": "Cross seam",
+    "cols": 9,
+    "rows": 7,
+    "start": {
+      "x": 1,
+      "y": 1
+    },
+    "spool": 65,
+    "initialTension": 45,
+    "tempCycle": {
+      "warmSec": 7,
+      "coolSec": 7,
+      "startPhase": "warm"
+    },
+    "posts": [
+      {
+        "x": 6,
+        "y": 1,
+        "requiredWraps": 1
+      },
+      {
+        "x": 3,
+        "y": 6,
+        "requiredWraps": 1
+      },
+      {
+        "x": 4,
+        "y": 4,
+        "requiredWraps": 2
+      },
+      {
+        "x": 2,
+        "y": 4,
+        "requiredWraps": 1
+      },
+      {
+        "x": 2,
+        "y": 2,
+        "requiredWraps": 1
+      },
+      {
+        "x": 4,
+        "y": 2,
+        "requiredWraps": 1
+      },
+      {
+        "x": 6,
+        "y": 3,
+        "requiredWraps": 1
+      }
+    ],
+    "walls": [
+      {
+        "x": 1,
+        "y": 5
+      },
+      {
+        "x": 0,
+        "y": 1
+      },
+      {
+        "x": 7,
+        "y": 1
+      },
+      {
+        "x": 8,
+        "y": 4
+      }
+    ],
+    "blots": [
+      {
+        "x": 8,
+        "y": 0,
+        "spreadIntervalSec": 4
+      },
+      {
+        "x": 0,
+        "y": 6,
+        "spreadIntervalSec": 4
+      }
+    ],
+    "blotterPads": [
+      {
+        "x": 4,
+        "y": 1
+      },
+      {
+        "x": 5,
+        "y": 5
+      }
+    ],
+    "oneWayTiles": [],
+    "hint": "Glide over green blotter pads to absorb the nearest active ink blot!"
+  },
+  {
+    "id": 12,
+    "level": 3,
+    "studioName": "Inkwell Hall",
+    "name": "Inkwell Spiral",
+    "seamPattern": "Spiral seam",
+    "cols": 9,
+    "rows": 7,
+    "start": {
+      "x": 1,
+      "y": 1
+    },
+    "spool": 70,
+    "initialTension": 45,
+    "tempCycle": {
+      "warmSec": 7,
+      "coolSec": 7,
+      "startPhase": "warm"
+    },
+    "posts": [
+      {
+        "x": 5,
+        "y": 1,
+        "requiredWraps": 1
+      },
+      {
+        "x": 7,
+        "y": 2,
+        "requiredWraps": 1
+      },
+      {
+        "x": 5,
+        "y": 5,
+        "requiredWraps": 1
+      },
+      {
+        "x": 7,
+        "y": 3,
+        "requiredWraps": 1
+      },
+      {
+        "x": 1,
+        "y": 3,
+        "requiredWraps": 1
+      },
+      {
+        "x": 3,
+        "y": 5,
+        "requiredWraps": 1
+      },
+      {
+        "x": 4,
+        "y": 2,
+        "requiredWraps": 1
+      },
+      {
+        "x": 4,
+        "y": 4,
+        "requiredWraps": 2
+      }
+    ],
+    "walls": [
+      {
+        "x": 8,
+        "y": 1
+      },
+      {
+        "x": 6,
+        "y": 6
+      },
+      {
+        "x": 4,
+        "y": 6
+      },
+      {
+        "x": 0,
+        "y": 1
+      }
+    ],
+    "blots": [
+      {
+        "x": 0,
+        "y": 6,
+        "spreadIntervalSec": 4
+      },
+      {
+        "x": 8,
+        "y": 6,
+        "spreadIntervalSec": 4
+      },
+      {
+        "x": 8,
+        "y": 0,
+        "spreadIntervalSec": 4
+      }
+    ],
+    "blotterPads": [
+      {
+        "x": 2,
+        "y": 1
+      },
+      {
+        "x": 6,
+        "y": 3
+      }
+    ],
+    "oneWayTiles": [],
+    "hint": "Use both blotter pads while spiraling inward to (4,4)."
+  },
+  {
+    "id": 13,
+    "level": 4,
+    "studioName": "Illuminator's Vault",
+    "name": "Tight Lattice",
+    "seamPattern": "Lattice seam",
+    "cols": 8,
+    "rows": 6,
+    "start": {
+      "x": 0,
+      "y": 0
+    },
+    "spool": 60,
+    "initialTension": 45,
+    "tempCycle": {
+      "warmSec": 7,
+      "coolSec": 7,
+      "startPhase": "warm"
+    },
+    "posts": [
+      {
+        "x": 5,
+        "y": 1,
+        "requiredWraps": 1
+      },
+      {
+        "x": 2,
+        "y": 1,
+        "requiredWraps": 1
+      },
+      {
+        "x": 2,
+        "y": 3,
+        "requiredWraps": 1
+      },
+      {
+        "x": 4,
+        "y": 5,
+        "requiredWraps": 1
+      },
+      {
+        "x": 5,
+        "y": 3,
+        "requiredWraps": 1
+      },
+      {
+        "x": 7,
+        "y": 4,
+        "requiredWraps": 1
+      },
+      {
+        "x": 6,
+        "y": 2,
+        "requiredWraps": 1
+      },
+      {
+        "x": 7,
+        "y": 1,
+        "requiredWraps": 1
+      }
+    ],
+    "walls": [
+      {
+        "x": 6,
+        "y": 0
+      },
+      {
+        "x": 0,
+        "y": 2
+      },
+      {
+        "x": 1,
+        "y": 4
+      },
+      {
+        "x": 3,
+        "y": 2
+      }
+    ],
+    "blots": [
+      {
+        "x": 7,
+        "y": 0,
+        "spreadIntervalSec": 4
+      },
+      {
+        "x": 0,
+        "y": 5,
+        "spreadIntervalSec": 4
+      },
+      {
+        "x": 7,
+        "y": 5,
+        "spreadIntervalSec": 4
+      }
+    ],
+    "blotterPads": [
+      {
+        "x": 3,
+        "y": 0
+      },
+      {
+        "x": 0,
+        "y": 4
+      },
+      {
+        "x": 6,
+        "y": 3
+      }
+    ],
+    "oneWayTiles": [],
+    "hint": "Tight 60-thread spool — route along the lattice without backtracking."
+  },
+  {
+    "id": 14,
+    "level": 4,
+    "studioName": "Illuminator's Vault",
+    "name": "Triple-Wrap Wave",
+    "seamPattern": "Wave seam",
+    "cols": 9,
+    "rows": 7,
+    "start": {
+      "x": 0,
+      "y": 1
+    },
+    "spool": 60,
+    "initialTension": 45,
+    "tempCycle": {
+      "warmSec": 6,
+      "coolSec": 6,
+      "startPhase": "warm"
+    },
+    "posts": [
+      {
+        "x": 2,
+        "y": 1,
+        "requiredWraps": 1
+      },
+      {
+        "x": 4,
+        "y": 2,
+        "requiredWraps": 2
+      },
+      {
+        "x": 6,
+        "y": 1,
+        "requiredWraps": 1
+      },
+      {
+        "x": 7,
+        "y": 3,
+        "requiredWraps": 3
+      },
+      {
+        "x": 5,
+        "y": 4,
+        "requiredWraps": 1
+      },
+      {
+        "x": 3,
+        "y": 3,
+        "requiredWraps": 1
+      },
+      {
+        "x": 2,
+        "y": 6,
+        "requiredWraps": 1
+      },
+      {
+        "x": 1,
+        "y": 4,
+        "requiredWraps": 1
+      },
+      {
+        "x": 6,
+        "y": 5,
+        "requiredWraps": 1
+      }
+    ],
+    "walls": [
+      {
+        "x": 1,
+        "y": 3
+      },
+      {
+        "x": 8,
+        "y": 2
+      }
+    ],
+    "blots": [
+      {
+        "x": 8,
+        "y": 0,
+        "spreadIntervalSec": 4
+      },
+      {
+        "x": 0,
+        "y": 6,
+        "spreadIntervalSec": 4
+      },
+      {
+        "x": 8,
+        "y": 6,
+        "spreadIntervalSec": 4
+      }
+    ],
+    "blotterPads": [
+      {
+        "x": 4,
+        "y": 0
+      },
+      {
+        "x": 4,
+        "y": 5
+      }
+    ],
+    "oneWayTiles": [],
+    "hint": "Post (7,3) needs 3 wraps (+30 tension) — hit it during Warm air!"
+  },
+  {
+    "id": 15,
+    "level": 4,
+    "studioName": "Illuminator's Vault",
+    "name": "Star Burst",
+    "seamPattern": "Star seam",
+    "cols": 9,
+    "rows": 7,
+    "start": {
+      "x": 4,
+      "y": 0
+    },
+    "spool": 65,
+    "initialTension": 50,
+    "tempCycle": {
+      "warmSec": 6,
+      "coolSec": 6,
+      "startPhase": "warm"
+    },
+    "posts": [
+      {
+        "x": 7,
+        "y": 0,
+        "requiredWraps": 1
+      },
+      {
+        "x": 7,
+        "y": 5,
+        "requiredWraps": 1
+      },
+      {
+        "x": 4,
+        "y": 5,
+        "requiredWraps": 1
+      },
+      {
+        "x": 1,
+        "y": 6,
+        "requiredWraps": 1
+      },
+      {
+        "x": 1,
+        "y": 0,
+        "requiredWraps": 1
+      },
+      {
+        "x": 2,
+        "y": 3,
+        "requiredWraps": 1
+      },
+      {
+        "x": 1,
+        "y": 2,
+        "requiredWraps": 1
+      },
+      {
+        "x": 7,
+        "y": 2,
+        "requiredWraps": 1
+      },
+      {
+        "x": 5,
+        "y": 2,
+        "requiredWraps": 1
+      },
+      {
+        "x": 3,
+        "y": 3,
+        "requiredWraps": 1
+      }
+    ],
+    "walls": [
+      {
+        "x": 6,
+        "y": 6
+      }
+    ],
+    "blots": [
+      {
+        "x": 8,
+        "y": 0,
+        "spreadIntervalSec": 4
+      },
+      {
+        "x": 0,
+        "y": 0,
+        "spreadIntervalSec": 4
+      },
+      {
+        "x": 0,
+        "y": 6,
+        "spreadIntervalSec": 4
+      },
+      {
+        "x": 8,
+        "y": 6,
+        "spreadIntervalSec": 4
+      }
+    ],
+    "blotterPads": [
+      {
+        "x": 6,
+        "y": 4
+      },
+      {
+        "x": 2,
+        "y": 5
+      }
+    ],
+    "oneWayTiles": [],
+    "hint": "Blots start right next to (7,0) — strike East first!"
+  },
+  {
+    "id": 16,
+    "level": 4,
+    "studioName": "Illuminator's Vault",
+    "name": "Double Border",
+    "seamPattern": "Double border seam",
+    "cols": 9,
+    "rows": 7,
+    "start": {
+      "x": 0,
+      "y": 1
+    },
+    "spool": 70,
+    "initialTension": 45,
+    "tempCycle": {
+      "warmSec": 6,
+      "coolSec": 6,
+      "startPhase": "cool"
+    },
+    "posts": [
+      {
+        "x": 4,
+        "y": 1,
+        "requiredWraps": 1
+      },
+      {
+        "x": 8,
+        "y": 5,
+        "requiredWraps": 2
+      },
+      {
+        "x": 4,
+        "y": 4,
+        "requiredWraps": 1
+      },
+      {
+        "x": 5,
+        "y": 6,
+        "requiredWraps": 1
+      },
+      {
+        "x": 0,
+        "y": 5,
+        "requiredWraps": 1
+      },
+      {
+        "x": 1,
+        "y": 3,
+        "requiredWraps": 1
+      },
+      {
+        "x": 3,
+        "y": 4,
+        "requiredWraps": 1
+      },
+      {
+        "x": 2,
+        "y": 6,
+        "requiredWraps": 1
+      },
+      {
+        "x": 2,
+        "y": 2,
+        "requiredWraps": 1
+      },
+      {
+        "x": 5,
+        "y": 3,
+        "requiredWraps": 1
+      },
+      {
+        "x": 6,
+        "y": 2,
+        "requiredWraps": 1
+      }
+    ],
+    "walls": [
+      {
+        "x": 4,
+        "y": 2
+      },
+      {
+        "x": 0,
+        "y": 4
+      }
+    ],
+    "blots": [
+      {
+        "x": 0,
+        "y": 0,
+        "spreadIntervalSec": 4
+      },
+      {
+        "x": 8,
+        "y": 1,
+        "spreadIntervalSec": 4
+      },
+      {
+        "x": 8,
+        "y": 6,
+        "spreadIntervalSec": 4
+      },
+      {
+        "x": 0,
+        "y": 6,
+        "spreadIntervalSec": 4
+      }
+    ],
+    "blotterPads": [
+      {
+        "x": 2,
+        "y": 1
+      },
+      {
+        "x": 5,
+        "y": 0
+      },
+      {
+        "x": 8,
+        "y": 3
+      },
+      {
+        "x": 4,
+        "y": 5
+      }
+    ],
+    "oneWayTiles": [],
+    "hint": "Sweep the outer ring with blotter pads, then close the inner ring."
+  },
+  {
+    "id": 17,
+    "level": 5,
+    "studioName": "Grand Scriptorium",
+    "name": "Ink Cascade",
+    "seamPattern": "Cascade seam",
+    "cols": 9,
+    "rows": 7,
+    "start": {
+      "x": 1,
+      "y": 0
+    },
+    "spool": 60,
+    "initialTension": 45,
+    "tempCycle": {
+      "warmSec": 6,
+      "coolSec": 6,
+      "startPhase": "warm"
+    },
+    "posts": [
+      {
+        "x": 4,
+        "y": 0,
+        "requiredWraps": 1
+      },
+      {
+        "x": 7,
+        "y": 1,
+        "requiredWraps": 1
+      },
+      {
+        "x": 6,
+        "y": 3,
+        "requiredWraps": 2
+      },
+      {
+        "x": 4,
+        "y": 3,
+        "requiredWraps": 1
+      },
+      {
+        "x": 1,
+        "y": 3,
+        "requiredWraps": 1
+      },
+      {
+        "x": 2,
+        "y": 6,
+        "requiredWraps": 1
+      },
+      {
+        "x": 2,
+        "y": 4,
+        "requiredWraps": 1
+      },
+      {
+        "x": 5,
+        "y": 5,
+        "requiredWraps": 1
+      },
+      {
+        "x": 7,
+        "y": 6,
+        "requiredWraps": 1
+      },
+      {
+        "x": 7,
+        "y": 4,
+        "requiredWraps": 1
+      }
+    ],
+    "walls": [
+      {
+        "x": 3,
+        "y": 2
+      },
+      {
+        "x": 0,
+        "y": 2
+      }
+    ],
+    "blots": [
+      {
+        "x": 0,
+        "y": 0,
+        "spreadIntervalSec": 3
+      },
+      {
+        "x": 8,
+        "y": 0,
+        "spreadIntervalSec": 3
+      },
+      {
+        "x": 8,
+        "y": 6,
+        "spreadIntervalSec": 3
+      },
+      {
+        "x": 0,
+        "y": 6,
+        "spreadIntervalSec": 3
+      }
+    ],
+    "blotterPads": [
+      {
+        "x": 2,
+        "y": 0
+      },
+      {
+        "x": 5,
+        "y": 1
+      },
+      {
+        "x": 8,
+        "y": 5
+      },
+      {
+        "x": 3,
+        "y": 6
+      }
+    ],
+    "oneWayTiles": [],
+    "hint": "Blots spread every 3s here! Snatch the blotter pads early."
+  },
+  {
+    "id": 18,
+    "level": 5,
+    "studioName": "Grand Scriptorium",
+    "name": "Twin Scriptorium",
+    "seamPattern": "Mirror seam",
+    "cols": 9,
+    "rows": 7,
+    "start": {
+      "x": 1,
+      "y": 1
+    },
+    "alternateStart": {
+      "x": 7,
+      "y": 1
+    },
+    "spool": 65,
+    "initialTension": 45,
+    "tempCycle": {
+      "warmSec": 5,
+      "coolSec": 5,
+      "startPhase": "warm"
+    },
+    "posts": [
+      {
+        "x": 4,
+        "y": 1,
+        "requiredWraps": 1
+      },
+      {
+        "x": 3,
+        "y": 6,
+        "requiredWraps": 1
+      },
+      {
+        "x": 1,
+        "y": 5,
+        "requiredWraps": 1
+      },
+      {
+        "x": 2,
+        "y": 2,
+        "requiredWraps": 1
+      },
+      {
+        "x": 1,
+        "y": 3,
+        "requiredWraps": 1
+      },
+      {
+        "x": 7,
+        "y": 5,
+        "requiredWraps": 1
+      },
+      {
+        "x": 6,
+        "y": 4,
+        "requiredWraps": 1
+      },
+      {
+        "x": 5,
+        "y": 6,
+        "requiredWraps": 1
+      },
+      {
+        "x": 6,
+        "y": 2,
+        "requiredWraps": 1
+      },
+      {
+        "x": 4,
+        "y": 3,
+        "requiredWraps": 2
+      },
+      {
+        "x": 4,
+        "y": 5,
+        "requiredWraps": 1
+      }
+    ],
+    "walls": [
+      {
+        "x": 8,
+        "y": 1
+      },
+      {
+        "x": 7,
+        "y": 4
+      },
+      {
+        "x": 2,
+        "y": 6
+      },
+      {
+        "x": 5,
+        "y": 0
+      }
+    ],
+    "blots": [
+      {
+        "x": 0,
+        "y": 0,
+        "spreadIntervalSec": 3
+      },
+      {
+        "x": 0,
+        "y": 6,
+        "spreadIntervalSec": 3
+      },
+      {
+        "x": 8,
+        "y": 6,
+        "spreadIntervalSec": 3
+      },
+      {
+        "x": 8,
+        "y": 0,
+        "spreadIntervalSec": 3
+      },
+      {
+        "x": 4,
+        "y": 0,
+        "spreadIntervalSec": 3
+      }
+    ],
+    "blotterPads": [
+      {
+        "x": 2,
+        "y": 1
+      },
+      {
+        "x": 2,
+        "y": 5
+      },
+      {
+        "x": 6,
+        "y": 5
+      },
+      {
+        "x": 6,
+        "y": 1
+      }
+    ],
+    "oneWayTiles": [],
+    "hint": "Two start points! Click either brass start marker (or Tab) before moving."
+  },
+  {
+    "id": 19,
+    "level": 5,
+    "studioName": "Grand Scriptorium",
+    "name": "Gale Knot",
+    "seamPattern": "Knot seam",
+    "cols": 9,
+    "rows": 7,
+    "start": {
+      "x": 0,
+      "y": 1
+    },
+    "spool": 65,
+    "initialTension": 45,
+    "tempCycle": {
+      "warmSec": 5,
+      "coolSec": 5,
+      "startPhase": "warm"
+    },
+    "posts": [
+      {
+        "x": 3,
+        "y": 1,
+        "requiredWraps": 1
+      },
+      {
+        "x": 7,
+        "y": 4,
+        "requiredWraps": 2
+      },
+      {
+        "x": 4,
+        "y": 3,
+        "requiredWraps": 1
+      },
+      {
+        "x": 2,
+        "y": 4,
+        "requiredWraps": 1
+      },
+      {
+        "x": 1,
+        "y": 6,
+        "requiredWraps": 1
+      },
+      {
+        "x": 5,
+        "y": 5,
+        "requiredWraps": 1
+      },
+      {
+        "x": 6,
+        "y": 4,
+        "requiredWraps": 1
+      },
+      {
+        "x": 5,
+        "y": 1,
+        "requiredWraps": 1
+      },
+      {
+        "x": 7,
+        "y": 2,
+        "requiredWraps": 1
+      },
+      {
+        "x": 3,
+        "y": 2,
+        "requiredWraps": 1
+      },
+      {
+        "x": 1,
+        "y": 3,
+        "requiredWraps": 1
+      },
+      {
+        "x": 5,
+        "y": 0,
+        "requiredWraps": 1
+      }
+    ],
+    "walls": [
+      {
+        "x": 7,
+        "y": 0
+      },
+      {
+        "x": 0,
+        "y": 4
+      }
+    ],
+    "blots": [
+      {
+        "x": 0,
+        "y": 0,
+        "spreadIntervalSec": 3
+      },
+      {
+        "x": 8,
+        "y": 6,
+        "spreadIntervalSec": 3
+      },
+      {
+        "x": 0,
+        "y": 6,
+        "spreadIntervalSec": 3
+      },
+      {
+        "x": 8,
+        "y": 3,
+        "spreadIntervalSec": 3
+      },
+      {
+        "x": 8,
+        "y": 0,
+        "spreadIntervalSec": 3
+      }
+    ],
+    "blotterPads": [
+      {
+        "x": 2,
+        "y": 1
+      },
+      {
+        "x": 6,
+        "y": 3
+      },
+      {
+        "x": 4,
+        "y": 5
+      }
+    ],
+    "oneWayTiles": [
+      {
+        "x": 6,
+        "y": 1,
+        "dir": "down"
+      },
+      {
+        "x": 4,
+        "y": 6,
+        "dir": "up"
+      },
+      {
+        "x": 0,
+        "y": 5,
+        "dir": "right"
+      }
+    ],
+    "hint": "One-way wind tiles redirect your glide mid-gust to save spool!"
+  },
+  {
+    "id": 20,
+    "level": 5,
+    "studioName": "Grand Scriptorium",
+    "name": "Grand Tapestry",
+    "seamPattern": "Grand tapestry",
+    "cols": 10,
+    "rows": 8,
+    "start": {
+      "x": 1,
+      "y": 1
+    },
+    "spool": 75,
+    "initialTension": 45,
+    "tempCycle": {
+      "warmSec": 5,
+      "coolSec": 5,
+      "startPhase": "warm"
+    },
+    "posts": [
+      {
+        "x": 4,
+        "y": 1,
+        "requiredWraps": 1
+      },
+      {
+        "x": 8,
+        "y": 3,
+        "requiredWraps": 2
+      },
+      {
+        "x": 5,
+        "y": 2,
+        "requiredWraps": 1
+      },
+      {
+        "x": 6,
+        "y": 4,
+        "requiredWraps": 1
+      },
+      {
+        "x": 8,
+        "y": 6,
+        "requiredWraps": 1
+      },
+      {
+        "x": 2,
+        "y": 6,
+        "requiredWraps": 1
+      },
+      {
+        "x": 4,
+        "y": 6,
+        "requiredWraps": 1
+      },
+      {
+        "x": 3,
+        "y": 4,
+        "requiredWraps": 1
+      },
+      {
+        "x": 0,
+        "y": 1,
+        "requiredWraps": 1
+      },
+      {
+        "x": 2,
+        "y": 2,
+        "requiredWraps": 1
+      },
+      {
+        "x": 1,
+        "y": 4,
+        "requiredWraps": 1
+      },
+      {
+        "x": 3,
+        "y": 3,
+        "requiredWraps": 1
+      },
+      {
+        "x": 6,
+        "y": 5,
+        "requiredWraps": 2
+      },
+      {
+        "x": 5,
+        "y": 4,
+        "requiredWraps": 3
+      }
+    ],
+    "walls": [
+      {
+        "x": 9,
+        "y": 1
+      },
+      {
+        "x": 9,
+        "y": 4
+      },
+      {
+        "x": 7,
+        "y": 7
+      }
+    ],
+    "blots": [
+      {
+        "x": 0,
+        "y": 0,
+        "spreadIntervalSec": 3
+      },
+      {
+        "x": 9,
+        "y": 0,
+        "spreadIntervalSec": 3
+      },
+      {
+        "x": 9,
+        "y": 7,
+        "spreadIntervalSec": 3
+      },
+      {
+        "x": 0,
+        "y": 7,
+        "spreadIntervalSec": 3
+      },
+      {
+        "x": 6,
+        "y": 7,
+        "spreadIntervalSec": 3
+      },
+      {
+        "x": 9,
+        "y": 3,
+        "spreadIntervalSec": 3
+      }
+    ],
+    "blotterPads": [
+      {
+        "x": 3,
+        "y": 1
+      },
+      {
+        "x": 8,
+        "y": 2
+      },
+      {
+        "x": 7,
+        "y": 4
+      },
+      {
+        "x": 1,
+        "y": 5
+      }
+    ],
+    "oneWayTiles": [
+      {
+        "x": 8,
+        "y": 1,
+        "dir": "down"
+      },
+      {
+        "x": 5,
+        "y": 6,
+        "dir": "left"
+      },
+      {
+        "x": 0,
+        "y": 5,
+        "dir": "up"
+      }
+    ],
+    "hint": "The Grand Tapestry: ride the one-way gusts, absorb the 3s blots, and mind the 5s cycle!"
+  }
+]
