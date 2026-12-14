@@ -557,6 +557,15 @@ export class GameScene extends Phaser.Scene {
       if (this.state.status !== 'playing') {
         if (event.key === 'r' || event.key === 'R') {
           this.scene.restart({ phaseId: this.phase.id });
+        } else if (event.key === 'Escape') {
+          this.scene.start('TitleScene', { studio: this.phase.level });
+        } else if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          if (this.state.status === 'won' && this.phase.id < PHASES.length) {
+            this.scene.restart({ phaseId: this.phase.id + 1 });
+          } else {
+            this.scene.restart({ phaseId: this.phase.id });
+          }
         } else if (
           this.state.status === 'lost' &&
           (event.key === 'z' || event.key === 'Z' || event.key === 'Backspace')
@@ -619,6 +628,9 @@ export class GameScene extends Phaser.Scene {
           this.muteBtnText.setText(muted ? '🔇 Muted' : '🔊 Sound');
           break;
         }
+        case 'Escape':
+          this.scene.start('TitleScene', { studio: this.phase.level });
+          break;
         case 'Tab':
           event.preventDefault();
           if (this.phase.alternateStart && this.state.history.length === 0) {
@@ -1451,5 +1463,18 @@ export class GameScene extends Phaser.Scene {
         this.scene.restart({ phaseId: this.phase.id })
       );
     }
+
+    const modalHint = won
+      ? hasNext
+        ? '[Enter] Next · [R] Replay · [Esc] Studios'
+        : '[Enter / R] Replay · [Esc] Studios'
+      : '[Enter / R] Retry · [Z] Undo · [Esc] Studios';
+    const hintTxt = this.add
+      .text(width / 2, by + boxH - 12, modalHint, {
+        fontSize: '10px',
+        color: '#6b4b30',
+      })
+      .setOrigin(0.5);
+    this.modalContainer.add(hintTxt);
   }
 }

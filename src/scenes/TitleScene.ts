@@ -10,9 +10,11 @@ import {
 
 export class TitleScene extends Phaser.Scene {
   private selectedStudio = 1;
+  private selectedCardIdx = 0;
   private progress: ProgressMap = {};
   private tabsContainer!: Phaser.GameObjects.Container;
   private cardsContainer!: Phaser.GameObjects.Container;
+  private muteLbl!: Phaser.GameObjects.Text;
 
   constructor() {
     super({ key: 'TitleScene' });
@@ -22,6 +24,7 @@ export class TitleScene extends Phaser.Scene {
     if (data?.studio && data.studio >= 1 && data.studio <= 5) {
       this.selectedStudio = data.studio;
     }
+    this.selectedCardIdx = 0;
   }
 
   public create(): void {
@@ -113,6 +116,7 @@ export class TitleScene extends Phaser.Scene {
 
     this.renderStudioTabs();
     this.renderPhaseCards();
+    this.setupKeyboard();
 
     // Rules summary strip
     const footer = this.add.graphics();
@@ -151,7 +155,7 @@ export class TitleScene extends Phaser.Scene {
     };
     draw(false);
 
-    const lbl = this.add
+    this.muteLbl = this.add
       .text(
         x + w / 2,
         y + h / 2,
@@ -171,7 +175,91 @@ export class TitleScene extends Phaser.Scene {
     zone.on('pointerout', () => draw(false));
     zone.on('pointerdown', () => {
       const muted = soundFX.toggleMute();
-      lbl.setText(muted ? '🔇 Muted' : '🔊 Sound');
+      this.muteLbl.setText(muted ? '🔇 Muted' : '🔊 Sound');
+    });
+  }
+
+  private setupKeyboard(): void {
+    this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
+      if (event.key >= '1' && event.key <= '5') {
+        const studioId = Number(event.key);
+        if (this.selectedStudio !== studioId) {
+          this.selectedStudio = studioId;
+          this.selectedCardIdx = 0;
+          this.renderStudioTabs();
+          this.renderPhaseCards();
+        }
+        return;
+      }
+
+      const studioPhases = PHASES.filter((p) => p.level === this.selectedStudio);
+      const maxIdx = Math.max(0, studioPhases.length - 1);
+
+      switch (event.key) {
+        case 'q':
+        case 'Q':
+        case '[':
+          if (this.selectedStudio > 1) {
+            this.selectedStudio--;
+            this.selectedCardIdx = 0;
+            this.renderStudioTabs();
+            this.renderPhaseCards();
+          }
+          break;
+        case 'e':
+        case 'E':
+        case ']':
+          if (this.selectedStudio < STUDIOS.length) {
+            this.selectedStudio++;
+            this.selectedCardIdx = 0;
+            this.renderStudioTabs();
+            this.renderPhaseCards();
+          }
+          break;
+        case 'ArrowRight':
+        case 'd':
+        case 'D':
+          this.selectedCardIdx = Math.min(maxIdx, this.selectedCardIdx + 1);
+          this.renderPhaseCards();
+          break;
+        case 'ArrowLeft':
+        case 'a':
+        case 'A':
+          this.selectedCardIdx = Math.max(0, this.selectedCardIdx - 1);
+          this.renderPhaseCards();
+          break;
+        case 'ArrowDown':
+        case 's':
+        case 'S':
+          if (this.selectedCardIdx + 2 <= maxIdx) {
+            this.selectedCardIdx += 2;
+            this.renderPhaseCards();
+          }
+          break;
+        case 'ArrowUp':
+        case 'w':
+        case 'W':
+          if (this.selectedCardIdx - 2 >= 0) {
+            this.selectedCardIdx -= 2;
+            this.renderPhaseCards();
+          }
+          break;
+        case 'Enter':
+        case ' ': {
+          event.preventDefault();
+          const chosen = studioPhases[this.selectedCardIdx];
+          if (chosen) {
+            this.scene.start('GameScene', { phaseId: chosen.id });
+          }
+          break;
+        }
+        case 'm':
+        case 'M': {
+          const muted = soundFX.toggleMute();
+          this.muteLbl.setText(muted ? '🔇 Muted' : '🔊 Sound');
+          break;
+        }
+      }
     });
   }
 
@@ -244,6 +332,7 @@ export class TitleScene extends Phaser.Scene {
       hit.on('pointerdown', () => {
         if (this.selectedStudio !== studio.id) {
           this.selectedStudio = studio.id;
+          this.selectedCardIdx = 0;
           this.renderStudioTabs();
           this.renderPhaseCards();
         }
@@ -263,9 +352,9 @@ export class TitleScene extends Phaser.Scene {
       .text(
         width / 2,
         180,
-        `Level ${studioMeta.id}: ${studioMeta.name} — ${studioMeta.subtitle}`,
+        `Level ${studioMeta.id}: ${studioMeta.name} — ${studioMeta.subtitle}  [1–5 Studios · Arrows + Enter]`,
         {
-          fontSize: '15px',
+          fontSize: '14px',
           fontStyle: 'bold',
           color: '#f0cfa0',
         }
@@ -289,12 +378,21 @@ export class TitleScene extends Phaser.Scene {
       const y = startY + row * (cardH + gapY);
       const saved = this.progress[phase.id];
       const stars = saved?.bestStars ?? 0;
+      const focused = i === this.selectedCardIdx;
 
       const card = this.add.graphics();
-      card.fillStyle(0xf2e3c6, 1);
-      card.lineStyle(2.5, stars > 0 ? 0xeab308 : 0x7c5938, 1);
-      card.fillRoundedRect(x, y, cardW, cardH, 12);
-      card.strokeRoundedRect(x, y, cardW, cardH, 12);
+      const drawCard = (highlight: boolean) => {
+        card.clear();
+        card.fillStyle(highlight ? 0xfaf0dc : 0xf2e3c6, 1);
+        card.lineStyle(
+          highlight ? 3 : 2.5,
+          highlight ? 0xd93829 : stars > 0 ? 0xeab308 : 0x7c5938,
+          1
+        );
+        card.fillRoundedRect(x, y, cardW, cardH, 12);
+        card.strokeRoundedRect(x, y, cardW, cardH, 12);
+      };
+      drawCard(focused);
 
       const badge = this.add
         .text(x + 18, y + 16, `PHASE ${phase.id} · ${phase.seamPattern.toUpperCase()}`, {
@@ -388,18 +486,15 @@ export class TitleScene extends Phaser.Scene {
         .setInteractive({ useHandCursor: true });
 
       hit.on('pointerover', () => {
-        card.clear();
-        card.fillStyle(0xfaf0dc, 1);
-        card.lineStyle(3, 0xd93829, 1);
-        card.fillRoundedRect(x, y, cardW, cardH, 12);
-        card.strokeRoundedRect(x, y, cardW, cardH, 12);
+        if (this.selectedCardIdx !== i) {
+          this.selectedCardIdx = i;
+          this.renderPhaseCards();
+        } else {
+          drawCard(true);
+        }
       });
       hit.on('pointerout', () => {
-        card.clear();
-        card.fillStyle(0xf2e3c6, 1);
-        card.lineStyle(2.5, stars > 0 ? 0xeab308 : 0x7c5938, 1);
-        card.fillRoundedRect(x, y, cardW, cardH, 12);
-        card.strokeRoundedRect(x, y, cardW, cardH, 12);
+        drawCard(i === this.selectedCardIdx);
       });
       hit.on('pointerdown', () => {
         this.scene.start('GameScene', { phaseId: phase.id });
