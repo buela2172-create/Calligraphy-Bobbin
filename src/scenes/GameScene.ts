@@ -63,11 +63,13 @@ export class GameScene extends Phaser.Scene {
   // HUD text refs
   private spoolText!: Phaser.GameObjects.Text;
   private targetsText!: Phaser.GameObjects.Text;
+  private movesText!: Phaser.GameObjects.Text;
   private tensionText!: Phaser.GameObjects.Text;
   private tempText!: Phaser.GameObjects.Text;
   private snapsText!: Phaser.GameObjects.Text;
   private statusText!: Phaser.GameObjects.Text;
   private muteBtnText!: Phaser.GameObjects.Text;
+  private undoBtnText!: Phaser.GameObjects.Text;
   private bestRecord?: PhaseProgress;
 
   // Visual rig interpolation & swipe state
@@ -176,6 +178,14 @@ export class GameScene extends Phaser.Scene {
         fontSize: '20px',
         fontStyle: 'bold',
         color: '#f6ebd8',
+      })
+      .setOrigin(0, 0);
+
+    this.movesText = this.add
+      .text(126, 64, '', {
+        fontSize: '12px',
+        fontStyle: 'bold',
+        color: '#d9b98c',
       })
       .setOrigin(0, 0);
 
@@ -336,15 +346,26 @@ export class GameScene extends Phaser.Scene {
       })
       .setOrigin(0, 0.5);
 
-    this.makeButton(width - 348, height - 62, 102, 42, '⏱ Wait 1s', 0x3b4252, () =>
+    this.makeButton(width - 348, height - 68, 102, 40, '⏱ Wait 1s', 0x3b4252, () =>
       this.handleWait()
     );
-    this.makeButton(width - 234, height - 62, 98, 42, '↩ Undo', 0x4b3122, () =>
-      this.handleUndo()
+    this.undoBtnText = this.makeButton(
+      width - 234,
+      height - 68,
+      98,
+      40,
+      '↩ Undo',
+      0x4b3122,
+      () => this.handleUndo()
     );
-    this.makeButton(width - 124, height - 62, 102, 42, '⟳ Restart', 0x6b2626, () =>
+    this.makeButton(width - 124, height - 68, 102, 40, '⟳ Restart', 0x6b2626, () =>
       this.scene.restart({ phaseId: this.phase.id })
     );
+
+    const hintStyle = { fontSize: '10px', color: '#a88e6d' };
+    this.add.text(width - 297, height - 15, '[Space]', hintStyle).setOrigin(0.5);
+    this.add.text(width - 185, height - 15, '[Z / Bksp]', hintStyle).setOrigin(0.5);
+    this.add.text(width - 73, height - 15, '[R]', hintStyle).setOrigin(0.5);
   }
 
   private makeButton(
@@ -534,6 +555,11 @@ export class GameScene extends Phaser.Scene {
       if (this.state.status !== 'playing') {
         if (event.key === 'r' || event.key === 'R') {
           this.scene.restart({ phaseId: this.phase.id });
+        } else if (
+          this.state.status === 'lost' &&
+          (event.key === 'z' || event.key === 'Z' || event.key === 'Backspace')
+        ) {
+          this.handleUndo();
         }
         return;
       }
@@ -799,6 +825,10 @@ export class GameScene extends Phaser.Scene {
     this.snapsText.setText(
       `Snaps: ${this.state.snaps}/${this.state.maxSnaps}`
     );
+    const steps = this.state.history.length;
+    this.movesText.setText(`Steps: ${steps} · Undo ready: ${steps}`);
+    this.undoBtnText.setText(steps > 0 ? `↩ Undo (${steps})` : '↩ Undo');
+    this.undoBtnText.setColor(steps > 0 ? '#f6ebd8' : '#9c856b');
     this.statusText.setText(this.state.lastMessage);
 
     this.state.posts.forEach((p, idx) => {
@@ -1339,8 +1369,9 @@ export class GameScene extends Phaser.Scene {
     const pct = Math.round((this.state.spool / this.phase.spool) * 100);
     const targets = getStarSpoolTargets(this.phase.spool);
     const bestTag = isNewBest ? ' · NEW BEST!' : '';
+    const steps = this.state.history.length;
     const msg = won
-      ? `Spool remaining: ${this.state.spool}/${this.phase.spool} (${pct}%)${bestTag}\n3★ ≥ ${targets.threeStar} thread · 2★ ≥ ${targets.twoStar} thread`
+      ? `Spool remaining: ${this.state.spool}/${this.phase.spool} (${pct}%) · Steps: ${steps}${bestTag}\n3★ ≥ ${targets.threeStar} thread · 2★ ≥ ${targets.twoStar} thread`
       : this.state.lastMessage;
     const body = this.add
       .text(width / 2, by + 136, msg, {
