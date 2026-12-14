@@ -249,6 +249,24 @@ export class TitleScene extends Phaser.Scene {
         })
         .setOrigin(0, 0);
 
+      const bestChildren: Phaser.GameObjects.GameObject[] = [];
+      if (saved && saved.bestStars > 0) {
+        const bestPct = Math.round((saved.bestSpoolLeft / phase.spool) * 100);
+        const bestTxt = this.add
+          .text(
+            x + 108,
+            y + 131,
+            `Best: ${saved.bestSpoolLeft}/${phase.spool} (${bestPct}%)`,
+            {
+              fontSize: '12px',
+              fontStyle: 'bold',
+              color: '#6b4b30',
+            }
+          )
+          .setOrigin(0, 0);
+        bestChildren.push(bestTxt);
+      }
+
       const playTxt = this.add
         .text(x + cardW - 18, y + 130, 'STITCH ▶', {
           fontSize: '14px',
@@ -286,6 +304,7 @@ export class TitleScene extends Phaser.Scene {
         info,
         extraTxt,
         starTxt,
+        ...bestChildren,
         playTxt,
         hit,
       ]);

@@ -226,6 +226,16 @@ export function calculateStars(spoolLeft: number, initialSpool: number): number 
   return 1;
 }
 
+export function getStarSpoolTargets(initialSpool: number): {
+  twoStar: number;
+  threeStar: number;
+} {
+  return {
+    twoStar: Math.floor(initialSpool / 10) + 1,
+    threeStar: Math.floor(initialSpool / 4) + 1,
+  };
+}
+
 /**
  * Advances simulation by N fixed 1/60s ticks (temperature tension drift + ink blot checks).
  */

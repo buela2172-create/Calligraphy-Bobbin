@@ -11,14 +11,21 @@ import {
   dirDelta,
   getActiveBlotCells,
   getImminentBlotCells,
+  getStarSpoolTargets,
   getTempPhaseInfo,
   previewGust,
   switchStartPoint,
   undoGust,
 } from '../core/engine';
-import type { Direction, PhaseDef, PhaseState, Point } from '../core/types';
+import type {
+  Direction,
+  PhaseDef,
+  PhaseProgress,
+  PhaseState,
+  Point,
+} from '../core/types';
 import { getPhaseById, PHASES } from '../levels';
-import { savePhaseWin } from '../storage/progress';
+import { loadProgress, savePhaseWin } from '../storage/progress';
 
 interface SparkParticle {
   x: number;
@@ -54,11 +61,13 @@ export class GameScene extends Phaser.Scene {
 
   // HUD text refs
   private spoolText!: Phaser.GameObjects.Text;
+  private targetsText!: Phaser.GameObjects.Text;
   private tensionText!: Phaser.GameObjects.Text;
   private tempText!: Phaser.GameObjects.Text;
   private snapsText!: Phaser.GameObjects.Text;
   private statusText!: Phaser.GameObjects.Text;
   private muteBtnText!: Phaser.GameObjects.Text;
+  private bestRecord?: PhaseProgress;
 
   // Visual rig interpolation & swipe state
   private rigVisualPos: Point = { x: 0, y: 0 };
@@ -83,6 +92,7 @@ export class GameScene extends Phaser.Scene {
     this.snapShakeTimer = 0;
     this.previewDir = null;
     this.particles = [];
+    this.bestRecord = loadProgress()[this.phase.id];
   }
 
   public create(): void {
@@ -169,16 +179,24 @@ export class GameScene extends Phaser.Scene {
       .setOrigin(0, 0);
 
     this.spoolText = this.add
-      .text(width - 230, 26, '', {
+      .text(width - 230, 22, '', {
         fontSize: '18px',
         fontStyle: 'bold',
         color: '#f4dfba',
       })
       .setOrigin(1, 0.5);
 
+    this.targetsText = this.add
+      .text(width - 230, 44, '', {
+        fontSize: '11px',
+        fontStyle: 'bold',
+        color: '#d9b98c',
+      })
+      .setOrigin(1, 0.5);
+
     this.snapsText = this.add
-      .text(width - 230, 56, '', {
-        fontSize: '13px',
+      .text(width - 230, 66, '', {
+        fontSize: '12px',
         fontStyle: 'bold',
         color: '#f87171',
       })
@@ -648,7 +666,10 @@ export class GameScene extends Phaser.Scene {
 
     if (this.state.status === 'won') {
       const stars = calculateStars(this.state.spool, this.phase.spool);
-      savePhaseWin(this.phase.id, stars, this.state.spool);
+      const prevBestSpool = this.bestRecord?.bestSpoolLeft ?? -1;
+      const isNewBest = this.state.spool > prevBestSpool;
+      const updated = savePhaseWin(this.phase.id, stars, this.state.spool);
+      this.bestRecord = updated[this.phase.id];
       soundFX.playSeamSweepWin();
       for (const post of this.state.posts) {
         this.spawnBurst(
@@ -660,7 +681,7 @@ export class GameScene extends Phaser.Scene {
           0.65
         );
       }
-      this.showEndModal(true, stars);
+      this.showEndModal(true, stars, isNewBest);
     } else if (this.state.status === 'lost') {
       soundFX.playSnap();
       this.showEndModal(false);
@@ -732,6 +753,22 @@ export class GameScene extends Phaser.Scene {
     );
     this.spoolText.setColor(
       ratioPct > 25 ? '#4ade80' : ratioPct >= 15 ? '#fbbf24' : '#f87171'
+    );
+
+    const targets = getStarSpoolTargets(this.phase.spool);
+    const bestPart =
+      this.bestRecord && this.bestRecord.bestStars > 0
+        ? ` · Best: ${this.bestRecord.bestSpoolLeft}`
+        : '';
+    this.targetsText.setText(
+      `3★ ≥ ${targets.threeStar} · 2★ ≥ ${targets.twoStar}${bestPart}`
+    );
+    this.targetsText.setColor(
+      this.state.spool >= targets.threeStar
+        ? '#eab308'
+        : this.state.spool >= targets.twoStar
+          ? '#fbbf24'
+          : '#9ca3af'
     );
 
     this.snapsText.setText(
@@ -1232,7 +1269,7 @@ export class GameScene extends Phaser.Scene {
     );
   }
 
-  private showEndModal(won: boolean, stars = 0): void {
+  private showEndModal(won: boolean, stars = 0, isNewBest = false): void {
     this.modalContainer.removeAll(true);
     const { width, height } = this.scale;
 
@@ -1275,8 +1312,10 @@ export class GameScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     const pct = Math.round((this.state.spool / this.phase.spool) * 100);
+    const targets = getStarSpoolTargets(this.phase.spool);
+    const bestTag = isNewBest ? ' · NEW BEST!' : '';
     const msg = won
-      ? `Spool remaining: ${this.state.spool}/${this.phase.spool} (${pct}%)\n>25% for 3★ · >10% for 2★`
+      ? `Spool remaining: ${this.state.spool}/${this.phase.spool} (${pct}%)${bestTag}\n3★ ≥ ${targets.threeStar} thread · 2★ ≥ ${targets.twoStar} thread`
       : this.state.lastMessage;
     const body = this.add
       .text(width / 2, by + 136, msg, {

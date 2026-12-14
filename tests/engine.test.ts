@@ -6,6 +6,7 @@ import {
   calculateStars,
   createInitialState,
   getActiveBlotCells,
+  getStarSpoolTargets,
   getTempPhaseInfo,
   previewGust,
   switchStartPoint,
@@ -178,6 +179,16 @@ describe('Calligraphy Bobbin 60 TPS engine', () => {
     expect(calculateStars(30, 100)).toBe(3); // 30% > 25%
     expect(calculateStars(25, 100)).toBe(2); // 25% <= 25%, > 10%
     expect(calculateStars(10, 100)).toBe(1); // 10% <= 10%
+  });
+
+  it('computes exact integer spool targets matching calculateStars thresholds', () => {
+    for (const initial of [30, 40, 45, 55, 72, 100]) {
+      const { twoStar, threeStar } = getStarSpoolTargets(initial);
+      expect(calculateStars(threeStar, initial)).toBe(3);
+      expect(calculateStars(threeStar - 1, initial)).toBe(2);
+      expect(calculateStars(twoStar, initial)).toBe(2);
+      expect(calculateStars(twoStar - 1, initial)).toBe(1);
+    }
   });
 
   it('previews gust path, target post, wrap outcome, and blocked moves without mutating state', () => {
