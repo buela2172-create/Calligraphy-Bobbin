@@ -977,16 +977,8 @@ export class GameScene extends Phaser.Scene {
       );
     }
 
-    // 7. Wooden Posts
-    this.state.posts.forEach((post) => {
-      const c = this.cellCenter(post);
-      const done = post.remainingWraps === 0;
-      const r = this.cellSize * 0.34;
-      dg.fillStyle(done ? 0xca8a04 : 0x5c3a21, 1);
-      dg.lineStyle(3, done ? 0xfef08a : 0x2b180d, 1);
-      dg.fillCircle(c.x, c.y, r);
-      dg.strokeCircle(c.x, c.y, r);
-    });
+    // 7. Wooden Posts & Wound Thread Coils
+    this.drawWoodenPosts(dg);
 
     // 8. Brass Bobbin Rig
     const rr = this.cellSize * 0.28;
@@ -1004,6 +996,48 @@ export class GameScene extends Phaser.Scene {
 
     // 10. Calligraphic Sparks & Ink Splash Particles
     this.drawParticles(dg);
+  }
+
+  private drawWoodenPosts(dg: Phaser.GameObjects.Graphics): void {
+    for (const post of this.state.posts) {
+      const c = this.cellCenter(post);
+      const done = post.remainingWraps === 0;
+      const completed = Math.max(0, post.requiredWraps - post.remainingWraps);
+      const r = this.cellSize * 0.34;
+
+      // Wooden peg base
+      dg.fillStyle(done ? 0xca8a04 : 0x5c3a21, 1);
+      dg.lineStyle(2.5, done ? 0xfef08a : 0x2b180d, 1);
+      dg.fillCircle(c.x, c.y, r);
+      dg.strokeCircle(c.x, c.y, r);
+
+      // Inner concentric thread coils for each completed wrap
+      for (let i = 0; i < completed; i++) {
+        const coilR = r * (0.68 + i * 0.11);
+        dg.lineStyle(2, done ? 0xfef08a : 0xd93829, 0.92);
+        dg.strokeCircle(c.x, c.y, Math.min(coilR, r - 1));
+      }
+
+      // Outer segmented wrap-progress collar
+      const collarR = r + 4;
+      const total = Math.max(1, post.requiredWraps);
+      const segSpan = (Math.PI * 2) / total;
+      const gap = total > 1 ? 0.22 : 0;
+
+      for (let i = 0; i < total; i++) {
+        const startAngle = -Math.PI / 2 + i * segSpan + gap / 2;
+        const endAngle = -Math.PI / 2 + (i + 1) * segSpan - gap / 2;
+        const isFilled = i < completed;
+        dg.lineStyle(
+          isFilled ? 3 : 2,
+          done ? 0xfef08a : isFilled ? 0xd93829 : 0x8a6440,
+          isFilled ? 0.95 : 0.45
+        );
+        dg.beginPath();
+        dg.arc(c.x, c.y, collarR, startAngle, endAngle, false);
+        dg.strokePath();
+      }
+    }
   }
 
   private spawnBurst(
