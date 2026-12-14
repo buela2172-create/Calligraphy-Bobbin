@@ -81,6 +81,7 @@ export class GameScene extends Phaser.Scene {
   private previewLabel!: Phaser.GameObjects.Text;
   private previewBadgeBg!: Phaser.GameObjects.Graphics;
   private particles: SparkParticle[] = [];
+  private prevImminentCount = 0;
 
   constructor() {
     super({ key: 'GameScene' });
@@ -95,6 +96,7 @@ export class GameScene extends Phaser.Scene {
     this.snapShakeTimer = 0;
     this.previewDir = null;
     this.particles = [];
+    this.prevImminentCount = 0;
     this.bestRecord = loadProgress()[this.phase.id];
   }
 
@@ -611,6 +613,12 @@ export class GameScene extends Phaser.Scene {
         case 'R':
           this.scene.restart({ phaseId: this.phase.id });
           break;
+        case 'm':
+        case 'M': {
+          const muted = soundFX.toggleMute();
+          this.muteBtnText.setText(muted ? '🔇 Muted' : '🔊 Sound');
+          break;
+        }
         case 'Tab':
           event.preventDefault();
           if (this.phase.alternateStart && this.state.history.length === 0) {
@@ -784,10 +792,23 @@ export class GameScene extends Phaser.Scene {
           soundFX.playSnap();
           this.spawnInkLossBursts();
           this.showEndModal(false);
-        } else if (
-          prevMode !== getTempPhaseInfo(this.phase, this.state.tick).mode
-        ) {
-          this.refreshHUD();
+        } else {
+          const nextMode = getTempPhaseInfo(this.phase, this.state.tick).mode;
+          if (prevMode !== nextMode) {
+            if (nextMode === 'warm' || nextMode === 'cool') {
+              soundFX.playTempShift(nextMode);
+            }
+            this.refreshHUD();
+          }
+          const imminentNow = getImminentBlotCells(
+            this.phase,
+            this.state.tick,
+            this.state.absorbedBlotIndices
+          ).length;
+          if (imminentNow > this.prevImminentCount) {
+            soundFX.playInkWarning();
+          }
+          this.prevImminentCount = imminentNow;
         }
       }
     }

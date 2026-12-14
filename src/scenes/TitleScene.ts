@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { soundFX } from '../audio/SoundFX';
 import type { ProgressMap } from '../core/types';
 import { PHASES, STUDIOS } from '../levels';
 import { getTotalStars, loadProgress } from '../storage/progress';
@@ -63,6 +64,8 @@ export class TitleScene extends Phaser.Scene {
       })
       .setOrigin(1, 0.5);
 
+    this.addMuteButton();
+
     this.tabsContainer = this.add.container(0, 0);
     this.cardsContainer = this.add.container(0, 0);
 
@@ -89,6 +92,45 @@ export class TitleScene extends Phaser.Scene {
         }
       )
       .setOrigin(0.5);
+  }
+
+  private addMuteButton(): void {
+    const x = 28;
+    const y = 21;
+    const w = 96;
+    const h = 34;
+    const g = this.add.graphics();
+    const draw = (hover: boolean) => {
+      g.clear();
+      g.fillStyle(hover ? 0x523625 : 0x3f291c, 1);
+      g.lineStyle(1.5, hover ? 0xeab308 : 0x7c5938, 1);
+      g.fillRoundedRect(x, y, w, h, 8);
+      g.strokeRoundedRect(x, y, w, h, 8);
+    };
+    draw(false);
+
+    const lbl = this.add
+      .text(
+        x + w / 2,
+        y + h / 2,
+        soundFX.isMuted() ? '🔇 Muted' : '🔊 Sound',
+        {
+          fontSize: '12px',
+          fontStyle: 'bold',
+          color: '#f6ebd8',
+        }
+      )
+      .setOrigin(0.5);
+
+    const zone = this.add
+      .zone(x + w / 2, y + h / 2, w, h)
+      .setInteractive({ useHandCursor: true });
+    zone.on('pointerover', () => draw(true));
+    zone.on('pointerout', () => draw(false));
+    zone.on('pointerdown', () => {
+      const muted = soundFX.toggleMute();
+      lbl.setText(muted ? '🔇 Muted' : '🔊 Sound');
+    });
   }
 
   private renderStudioTabs(): void {
