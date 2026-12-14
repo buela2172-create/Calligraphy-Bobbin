@@ -7,6 +7,7 @@ import {
   getStudioStatus,
   loadProgress,
 } from '../storage/progress';
+import { createFieldGuideModal } from './fieldGuide';
 
 export class TitleScene extends Phaser.Scene {
   private selectedStudio = 1;
@@ -15,6 +16,7 @@ export class TitleScene extends Phaser.Scene {
   private tabsContainer!: Phaser.GameObjects.Container;
   private cardsContainer!: Phaser.GameObjects.Container;
   private muteLbl!: Phaser.GameObjects.Text;
+  private guideModal: Phaser.GameObjects.Container | null = null;
 
   constructor() {
     super({ key: 'TitleScene' });
@@ -25,6 +27,7 @@ export class TitleScene extends Phaser.Scene {
       this.selectedStudio = data.studio;
     }
     this.selectedCardIdx = 0;
+    this.guideModal = null;
   }
 
   public create(): void {
@@ -110,6 +113,7 @@ export class TitleScene extends Phaser.Scene {
       .setOrigin(1, 0.5);
 
     this.addMuteButton();
+    this.addGuideButton();
 
     this.tabsContainer = this.add.container(0, 0);
     this.cardsContainer = this.add.container(0, 0);
@@ -179,8 +183,68 @@ export class TitleScene extends Phaser.Scene {
     });
   }
 
+  private addGuideButton(): void {
+    const x = 132;
+    const y = 21;
+    const w = 84;
+    const h = 34;
+    const g = this.add.graphics();
+    const draw = (hover: boolean) => {
+      g.clear();
+      g.fillStyle(hover ? 0x523625 : 0x3f291c, 1);
+      g.lineStyle(1.5, hover ? 0xeab308 : 0x7c5938, 1);
+      g.fillRoundedRect(x, y, w, h, 8);
+      g.strokeRoundedRect(x, y, w, h, 8);
+    };
+    draw(false);
+
+    this.add
+      .text(x + w / 2, y + h / 2, '? Guide', {
+        fontSize: '12px',
+        fontStyle: 'bold',
+        color: '#f6ebd8',
+      })
+      .setOrigin(0.5);
+
+    const zone = this.add
+      .zone(x + w / 2, y + h / 2, w, h)
+      .setInteractive({ useHandCursor: true });
+    zone.on('pointerover', () => draw(true));
+    zone.on('pointerout', () => draw(false));
+    zone.on('pointerdown', () => this.toggleFieldGuide());
+  }
+
+  private toggleFieldGuide(): void {
+    if (this.guideModal) {
+      this.guideModal.destroy(true);
+      this.guideModal = null;
+    } else {
+      this.guideModal = createFieldGuideModal(this, () => {
+        this.guideModal?.destroy(true);
+        this.guideModal = null;
+      });
+    }
+  }
+
   private setupKeyboard(): void {
     this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
+      if (this.guideModal) {
+        if (
+          event.key === 'h' ||
+          event.key === 'H' ||
+          event.key === '?' ||
+          event.key === 'Escape'
+        ) {
+          this.toggleFieldGuide();
+        }
+        return;
+      }
+
+      if (event.key === 'h' || event.key === 'H' || event.key === '?') {
+        this.toggleFieldGuide();
+        return;
+      }
+
       if (event.key >= '1' && event.key <= '5') {
         const studioId = Number(event.key);
         if (this.selectedStudio !== studioId) {

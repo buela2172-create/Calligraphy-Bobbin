@@ -27,6 +27,7 @@ import type {
 } from '../core/types';
 import { getPhaseById, PHASES } from '../levels';
 import { loadProgress, savePhaseWin } from '../storage/progress';
+import { createFieldGuideModal } from './fieldGuide';
 
 interface SparkParticle {
   x: number;
@@ -62,6 +63,7 @@ export class GameScene extends Phaser.Scene {
   private tintOverlay!: Phaser.GameObjects.Graphics;
   private meterGraphics!: Phaser.GameObjects.Graphics;
   private modalContainer!: Phaser.GameObjects.Container;
+  private guideModal: Phaser.GameObjects.Container | null = null;
 
   // Post counter labels
   private postLabels: Phaser.GameObjects.Text[] = [];
@@ -109,6 +111,7 @@ export class GameScene extends Phaser.Scene {
     this.lastGustDir = null;
     this.compassPulse = 0;
     this.prevImminentCount = 0;
+    this.guideModal = null;
     this.bestRecord = loadProgress()[this.phase.id];
   }
 
@@ -226,6 +229,10 @@ export class GameScene extends Phaser.Scene {
         color: '#f87171',
       })
       .setOrigin(1, 0.5);
+
+    this.makeButton(width - 208, 22, 82, 38, '? Guide', 0x3f291c, () =>
+      this.toggleFieldGuide()
+    );
 
     this.muteBtnText = this.makeButton(
       width - 116,
@@ -566,6 +573,23 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.input.keyboard?.on('keydown', (event: KeyboardEvent) => {
+      if (this.guideModal) {
+        if (
+          event.key === 'h' ||
+          event.key === 'H' ||
+          event.key === '?' ||
+          event.key === 'Escape'
+        ) {
+          this.toggleFieldGuide();
+        }
+        return;
+      }
+
+      if (event.key === 'h' || event.key === 'H' || event.key === '?') {
+        this.toggleFieldGuide();
+        return;
+      }
+
       if (this.state.status !== 'playing') {
         if (event.key === 'r' || event.key === 'R') {
           this.scene.restart({ phaseId: this.phase.id });
@@ -767,6 +791,19 @@ export class GameScene extends Phaser.Scene {
     this.refreshHUD();
   }
 
+  private toggleFieldGuide(): void {
+    if (this.guideModal) {
+      this.guideModal.destroy(true);
+      this.guideModal = null;
+    } else {
+      this.previewDir = null;
+      this.guideModal = createFieldGuideModal(this, () => {
+        this.guideModal?.destroy(true);
+        this.guideModal = null;
+      });
+    }
+  }
+
   private handleWait(): void {
     if (this.state.status !== 'playing') return;
     this.state = waitStep(this.state, 1);
@@ -821,7 +858,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     // Fixed-step 60 TPS update loop for deterministic temperature & ink spread
-    if (this.state.status === 'playing') {
+    if (this.state.status === 'playing' && !this.guideModal) {
       this.tickAccumulatorMs += Math.min(delta, 100);
       const tickMs = 1000 / TICKS_PER_SEC;
       let ticksToRun = 0;
