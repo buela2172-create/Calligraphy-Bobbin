@@ -568,3 +568,36 @@ export function switchStartPoint(state: PhaseState): PhaseState {
   const nextIndex: 0 | 1 = state.activeStartIndex === 0 ? 1 : 0;
   return createInitialState(state.phase, nextIndex);
 }
+
+/**
+ * Returns live contextual coaching advice based on current tension, ink threats, and start options.
+ */
+export function getContextualCoaching(state: PhaseState): string | null {
+  if (state.status !== 'playing') return null;
+
+  const imminent = getImminentBlotCells(
+    state.phase,
+    state.tick,
+    state.absorbedBlotIndices
+  );
+  const threatensPost = state.posts.some(
+    (p) => p.remainingWraps > 0 && imminent.some((imp) => pointsEqual(imp, p))
+  );
+  if (threatensPost) {
+    return 'Urgent: Ink will seal an unfinished post in under 1s!';
+  }
+
+  if (state.tension > 90) {
+    return 'Snap risk (>90): Wait for Warm air or glide before wrapping.';
+  }
+  if (state.tension > GREEN_MAX) {
+    return 'Above 80: Wraps will slip tight — let Warm air or gliding ease tension.';
+  }
+  if (state.tension < GREEN_MIN) {
+    return 'Below 30: Wraps will slip loose — let Cool air tighten tension first.';
+  }
+  if (state.phase.alternateStart && state.history.length === 0) {
+    return 'Twin start available: Press Tab to toggle between start positions.';
+  }
+  return null;
+}

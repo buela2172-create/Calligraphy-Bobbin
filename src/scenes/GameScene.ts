@@ -10,6 +10,7 @@ import {
   createInitialState,
   dirDelta,
   getActiveBlotCells,
+  getContextualCoaching,
   getImminentBlotCells,
   getStarSpoolTargets,
   getTempPhaseInfo,
@@ -82,6 +83,8 @@ export class GameScene extends Phaser.Scene {
   private statusText!: Phaser.GameObjects.Text;
   private muteBtnText!: Phaser.GameObjects.Text;
   private undoBtnText!: Phaser.GameObjects.Text;
+  private hintBtnText!: Phaser.GameObjects.Text;
+  private showHint = false;
   private bestRecord?: PhaseProgress;
 
   // Visual rig interpolation & swipe state
@@ -116,6 +119,7 @@ export class GameScene extends Phaser.Scene {
     this.compassPulse = 0;
     this.prevImminentCount = 0;
     this.guideModal = null;
+    this.showHint = false;
     this.bestRecord = loadProgress()[this.phase.id];
   }
 
@@ -399,12 +403,21 @@ export class GameScene extends Phaser.Scene {
 
     this.statusText = this.add
       .text(24, height - 42, '', {
-        fontSize: '14px',
+        fontSize: '13px',
         color: '#f2dec0',
-        wordWrap: { width: width - 390 },
+        wordWrap: { width: width - 492 },
       })
       .setOrigin(0, 0.5);
 
+    this.hintBtnText = this.makeButton(
+      width - 454,
+      height - 68,
+      94,
+      40,
+      '💡 Hint',
+      0x4f3b1e,
+      () => this.toggleHint()
+    );
     this.makeButton(width - 348, height - 68, 102, 40, '⏱ Wait 1s', 0x3b4252, () =>
       this.handleWait()
     );
@@ -422,6 +435,7 @@ export class GameScene extends Phaser.Scene {
     );
 
     const hintStyle = { fontSize: '10px', color: '#a88e6d' };
+    this.add.text(width - 407, height - 15, '[I]', hintStyle).setOrigin(0.5);
     this.add.text(width - 297, height - 15, '[Space]', hintStyle).setOrigin(0.5);
     this.add.text(width - 185, height - 15, '[Z / Bksp]', hintStyle).setOrigin(0.5);
     this.add.text(width - 73, height - 15, '[R]', hintStyle).setOrigin(0.5);
@@ -702,6 +716,10 @@ export class GameScene extends Phaser.Scene {
           this.muteBtnText.setText(muted ? '🔇 Muted' : '🔊 Sound');
           break;
         }
+        case 'i':
+        case 'I':
+          this.toggleHint();
+          break;
         case 'Escape':
           this.scene.start('TitleScene', { studio: this.phase.level });
           break;
@@ -835,6 +853,25 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.refreshHUD();
+  }
+
+  private toggleHint(): void {
+    this.showHint = !this.showHint;
+    this.hintBtnText.setText(this.showHint ? '💡 Hide' : '💡 Hint');
+    this.refreshStatusLine();
+  }
+
+  private refreshStatusLine(): void {
+    if (this.showHint) {
+      const coaching = getContextualCoaching(this.state);
+      const lines = [`💡 ${this.phase.hint}`];
+      if (coaching) lines.push(coaching);
+      this.statusText.setText(lines.join('\n'));
+      this.statusText.setColor('#fde68a');
+    } else {
+      this.statusText.setText(this.state.lastMessage);
+      this.statusText.setColor('#f2dec0');
+    }
   }
 
   private toggleFieldGuide(): void {
@@ -976,7 +1013,7 @@ export class GameScene extends Phaser.Scene {
     const steps = this.state.history.length;
     this.undoBtnText.setText(steps > 0 ? `↩ Undo (${steps})` : '↩ Undo');
     this.undoBtnText.setColor(steps > 0 ? '#f6ebd8' : '#9c856b');
-    this.statusText.setText(this.state.lastMessage);
+    this.refreshStatusLine();
 
     this.state.posts.forEach((p, idx) => {
       const lbl = this.postLabels[idx];
@@ -997,6 +1034,9 @@ export class GameScene extends Phaser.Scene {
     this.movesText.setText(
       `Steps: ${steps} · Undo: ${steps} · Time: ${formatDurationSec(elapsedSec)}`
     );
+    if (this.showHint) {
+      this.refreshStatusLine();
+    }
 
     const t = this.state.tension;
     const inGreen = t >= GREEN_MIN && t <= GREEN_MAX;

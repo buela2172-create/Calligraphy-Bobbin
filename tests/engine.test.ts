@@ -6,6 +6,7 @@ import {
   calculateStars,
   createInitialState,
   getActiveBlotCells,
+  getContextualCoaching,
   getStarSpoolTargets,
   getTempPhaseInfo,
   previewGust,
@@ -328,5 +329,25 @@ describe('Calligraphy Bobbin 60 TPS engine', () => {
 
     expect(formatDurationSec(8.34)).toBe('8.3s');
     expect(formatDurationSec(75)).toBe('1m 15s');
+  });
+
+  it('provides contextual coaching for loose/tight tension, snap risk, and imminent ink threats', () => {
+    const loose = createInitialState(makePhase({ initialTension: 20 }));
+    expect(getContextualCoaching(loose)).toContain('Below 30');
+
+    const tight = createInitialState(makePhase({ initialTension: 84 }));
+    expect(getContextualCoaching(tight)).toContain('Above 80');
+
+    const snapRisk = createInitialState(makePhase({ initialTension: 93 }));
+    expect(getContextualCoaching(snapRisk)).toContain('Snap risk');
+
+    const inkThreatPhase = makePhase({
+      initialTension: 50,
+      posts: [{ x: 3, y: 2, requiredWraps: 1 }],
+      blots: [{ x: 4, y: 2, spreadIntervalSec: 4 }],
+    });
+    // At 15.5s, (3,2) is <1s from being blotted (spreads at 16s via order up, right, down, left)
+    const urgent = advanceTicks(createInitialState(inkThreatPhase), 15.5 * TICKS_PER_SEC);
+    expect(getContextualCoaching(urgent)).toContain('Urgent');
   });
 });
