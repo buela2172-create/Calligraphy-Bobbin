@@ -14,7 +14,12 @@ import {
   waitStep,
 } from '../src/core/engine';
 import type { PhaseDef, ProgressMap } from '../src/core/types';
-import { getCampaignSummary, getStudioStatus } from '../src/storage/progress';
+import {
+  formatDurationSec,
+  getCampaignSummary,
+  getStudioStatus,
+  mergePhaseWin,
+} from '../src/storage/progress';
 
 function makePhase(overrides: Partial<PhaseDef> = {}): PhaseDef {
   return {
@@ -292,5 +297,36 @@ describe('Calligraphy Bobbin 60 TPS engine', () => {
     expect(studio2.allCleared).toBe(false);
     expect(studio2.mastered).toBe(false);
     expect(studio2.clearedCount).toBe(1);
+  });
+
+  it('merges best spool, best moves, and fastest time while preserving backwards compatibility', () => {
+    const first = mergePhaseWin(undefined, 2, 12, 8, 14.5);
+    expect(first).toEqual({
+      bestStars: 2,
+      bestSpoolLeft: 12,
+      bestMoves: 8,
+      bestTimeSec: 14.5,
+    });
+
+    // Better spool + fewer moves, slower time -> keep faster time
+    const second = mergePhaseWin(first, 3, 18, 6, 20.0);
+    expect(second).toEqual({
+      bestStars: 3,
+      bestSpoolLeft: 18,
+      bestMoves: 6,
+      bestTimeSec: 14.5,
+    });
+
+    // Legacy saved entry without bestMoves / bestTimeSec
+    const legacy = mergePhaseWin({ bestStars: 3, bestSpoolLeft: 20 }, 2, 15, 7, 9.2);
+    expect(legacy).toEqual({
+      bestStars: 3,
+      bestSpoolLeft: 20,
+      bestMoves: 7,
+      bestTimeSec: 9.2,
+    });
+
+    expect(formatDurationSec(8.34)).toBe('8.3s');
+    expect(formatDurationSec(75)).toBe('1m 15s');
   });
 });

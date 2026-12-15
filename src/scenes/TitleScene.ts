@@ -3,6 +3,7 @@ import { soundFX } from '../audio/SoundFX';
 import type { ProgressMap } from '../core/types';
 import { PHASES, STUDIOS } from '../levels';
 import {
+  formatDurationSec,
   getCampaignSummary,
   getStudioStatus,
   loadProgress,
@@ -521,18 +522,19 @@ export class TitleScene extends Phaser.Scene {
 
       const bestChildren: Phaser.GameObjects.GameObject[] = [];
       if (saved && saved.bestStars > 0) {
-        const bestPct = Math.round((saved.bestSpoolLeft / phase.spool) * 100);
+        const parts = [`Best: ${saved.bestSpoolLeft}/${phase.spool}`];
+        if (saved.bestMoves !== undefined) {
+          parts.push(`${saved.bestMoves}st`);
+        }
+        if (saved.bestTimeSec !== undefined) {
+          parts.push(formatDurationSec(saved.bestTimeSec));
+        }
         const bestTxt = this.add
-          .text(
-            x + 108,
-            y + 131,
-            `Best: ${saved.bestSpoolLeft}/${phase.spool} (${bestPct}%)`,
-            {
-              fontSize: '12px',
-              fontStyle: 'bold',
-              color: '#6b4b30',
-            }
-          )
+          .text(x + 108, y + 132, parts.join(' · '), {
+            fontSize: '11px',
+            fontStyle: 'bold',
+            color: '#6b4b30',
+          })
           .setOrigin(0, 0);
         bestChildren.push(bestTxt);
       }

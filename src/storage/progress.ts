@@ -1,4 +1,4 @@
-import type { PhaseDef, ProgressMap } from '../core/types';
+import type { PhaseDef, PhaseProgress, ProgressMap } from '../core/types';
 
 const STORAGE_KEY = 'calligraphy-bobbin-g1057-progress-v1';
 
@@ -13,21 +13,54 @@ export function loadProgress(): ProgressMap {
   }
 }
 
+export function formatDurationSec(seconds: number): string {
+  const safe = Math.max(0, seconds);
+  if (safe < 60) {
+    return `${safe.toFixed(1)}s`;
+  }
+  const mins = Math.floor(safe / 60);
+  const remSec = Math.floor(safe % 60);
+  return `${mins}m ${String(remSec).padStart(2, '0')}s`;
+}
+
+export function mergePhaseWin(
+  prev: PhaseProgress | undefined,
+  stars: number,
+  spoolLeft: number,
+  moves?: number,
+  timeSec?: number
+): PhaseProgress {
+  const next: PhaseProgress = {
+    bestStars: prev ? Math.max(prev.bestStars, stars) : stars,
+    bestSpoolLeft: prev ? Math.max(prev.bestSpoolLeft, spoolLeft) : spoolLeft,
+  };
+  const prevMoves = prev?.bestMoves;
+  if (moves !== undefined) {
+    next.bestMoves = prevMoves !== undefined ? Math.min(prevMoves, moves) : moves;
+  } else if (prevMoves !== undefined) {
+    next.bestMoves = prevMoves;
+  }
+  const prevTime = prev?.bestTimeSec;
+  if (timeSec !== undefined) {
+    next.bestTimeSec =
+      prevTime !== undefined ? Math.min(prevTime, timeSec) : timeSec;
+  } else if (prevTime !== undefined) {
+    next.bestTimeSec = prevTime;
+  }
+  return next;
+}
+
 export function savePhaseWin(
   phaseId: number,
   stars: number,
-  spoolLeft: number
+  spoolLeft: number,
+  moves?: number,
+  timeSec?: number
 ): ProgressMap {
   const current = loadProgress();
-  const prev = current[phaseId];
   const updated: ProgressMap = {
     ...current,
-    [phaseId]: {
-      bestStars: prev ? Math.max(prev.bestStars, stars) : stars,
-      bestSpoolLeft: prev
-        ? Math.max(prev.bestSpoolLeft, spoolLeft)
-        : spoolLeft,
-    },
+    [phaseId]: mergePhaseWin(current[phaseId], stars, spoolLeft, moves, timeSec),
   };
   if (typeof window !== 'undefined' && window.localStorage) {
     try {

@@ -26,7 +26,11 @@ import type {
   Point,
 } from '../core/types';
 import { getPhaseById, PHASES } from '../levels';
-import { loadProgress, savePhaseWin } from '../storage/progress';
+import {
+  formatDurationSec,
+  loadProgress,
+  savePhaseWin,
+} from '../storage/progress';
 import { createFieldGuideModal } from './fieldGuide';
 
 interface SparkParticle {
@@ -769,7 +773,15 @@ export class GameScene extends Phaser.Scene {
       const stars = calculateStars(this.state.spool, this.phase.spool);
       const prevBestSpool = this.bestRecord?.bestSpoolLeft ?? -1;
       const isNewBest = this.state.spool > prevBestSpool;
-      const updated = savePhaseWin(this.phase.id, stars, this.state.spool);
+      const steps = this.state.history.length;
+      const elapsedSec = Number((this.state.tick / TICKS_PER_SEC).toFixed(1));
+      const updated = savePhaseWin(
+        this.phase.id,
+        stars,
+        this.state.spool,
+        steps,
+        elapsedSec
+      );
       this.bestRecord = updated[this.phase.id];
       soundFX.playSeamSweepWin();
       for (const post of this.state.posts) {
@@ -928,7 +940,6 @@ export class GameScene extends Phaser.Scene {
       `Snaps: ${this.state.snaps}/${this.state.maxSnaps}`
     );
     const steps = this.state.history.length;
-    this.movesText.setText(`Steps: ${steps} · Undo ready: ${steps}`);
     this.undoBtnText.setText(steps > 0 ? `↩ Undo (${steps})` : '↩ Undo');
     this.undoBtnText.setColor(steps > 0 ? '#f6ebd8' : '#9c856b');
     this.statusText.setText(this.state.lastMessage);
@@ -947,6 +958,12 @@ export class GameScene extends Phaser.Scene {
   }
 
   private refreshTelemetry(): void {
+    const steps = this.state.history.length;
+    const elapsedSec = this.state.tick / TICKS_PER_SEC;
+    this.movesText.setText(
+      `Steps: ${steps} · Undo: ${steps} · Time: ${formatDurationSec(elapsedSec)}`
+    );
+
     const t = this.state.tension;
     const inGreen = t >= GREEN_MIN && t <= GREEN_MAX;
     this.tensionText.setText(`Tension: ${Math.round(t)} / 100`);
@@ -1545,8 +1562,9 @@ export class GameScene extends Phaser.Scene {
     const targets = getStarSpoolTargets(this.phase.spool);
     const bestTag = isNewBest ? ' · NEW BEST!' : '';
     const steps = this.state.history.length;
+    const elapsedStr = formatDurationSec(this.state.tick / TICKS_PER_SEC);
     const msg = won
-      ? `Spool remaining: ${this.state.spool}/${this.phase.spool} (${pct}%) · Steps: ${steps}${bestTag}\n3★ ≥ ${targets.threeStar} thread · 2★ ≥ ${targets.twoStar} thread`
+      ? `Spool: ${this.state.spool}/${this.phase.spool} (${pct}%) · Steps: ${steps} · Time: ${elapsedStr}${bestTag}\n3★ ≥ ${targets.threeStar} thread · 2★ ≥ ${targets.twoStar} thread`
       : this.state.lastMessage;
     const body = this.add
       .text(width / 2, by + 136, msg, {

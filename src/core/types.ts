@@ -121,6 +121,8 @@ export interface SolveResult {
 export interface PhaseProgress {
   bestStars: number;
   bestSpoolLeft: number;
+  bestMoves?: number;
+  bestTimeSec?: number;
 }
 
 export type ProgressMap = Record<number, PhaseProgress>;
