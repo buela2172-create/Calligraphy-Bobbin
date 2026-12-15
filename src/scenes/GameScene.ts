@@ -1622,8 +1622,8 @@ export class GameScene extends Phaser.Scene {
       .rectangle(width / 2, height / 2, width, height, 0x140c08, 0.72)
       .setInteractive();
 
-    const boxW = 420;
-    const boxH = 260;
+    const boxW = won ? 440 : 420;
+    const boxH = won ? 356 : 260;
     const bx = (width - boxW) / 2;
     const by = (height - boxH) / 2;
 
@@ -1675,7 +1675,12 @@ export class GameScene extends Phaser.Scene {
 
     this.modalContainer.add([backdrop, box, head, starTxt, body]);
 
-    const btnY = by + 190;
+    if (won) {
+      this.drawSeamKeepsake(width / 2, by + 206);
+    }
+
+    const btnY = won ? by + 276 : by + 190;
+    const btnStartX = won ? bx + 36 : bx + 26;
     const addBtn = (
       x: number,
       w: number,
@@ -1704,20 +1709,20 @@ export class GameScene extends Phaser.Scene {
 
     const hasNext = won && this.phase.id < PHASES.length;
     if (hasNext) {
-      addBtn(bx + 26, 112, 'Studios', 0x4b3122, () =>
+      addBtn(btnStartX, 112, 'Studios', 0x4b3122, () =>
         this.scene.start('TitleScene', { studio: this.phase.level })
       );
-      addBtn(bx + 150, 112, 'Replay', 0x7c5938, () =>
+      addBtn(btnStartX + 124, 112, 'Replay', 0x7c5938, () =>
         this.scene.restart({ phaseId: this.phase.id })
       );
-      addBtn(bx + 274, 120, 'Next ▶', 0x15803d, () =>
+      addBtn(btnStartX + 248, 120, 'Next ▶', 0x15803d, () =>
         this.scene.restart({ phaseId: this.phase.id + 1 })
       );
     } else {
-      addBtn(bx + 68, 130, 'Studios', 0x4b3122, () =>
+      addBtn(bx + boxW / 2 - 142, 130, 'Studios', 0x4b3122, () =>
         this.scene.start('TitleScene', { studio: this.phase.level })
       );
-      addBtn(bx + 222, 130, won ? 'Replay' : 'Retry', 0xb91c1c, () =>
+      addBtn(bx + boxW / 2 + 12, 130, won ? 'Replay' : 'Retry', 0xb91c1c, () =>
         this.scene.restart({ phaseId: this.phase.id })
       );
     }
@@ -1734,5 +1739,81 @@ export class GameScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
     this.modalContainer.add(hintTxt);
+  }
+
+  private drawSeamKeepsake(cx: number, cy: number): void {
+    const cardW = 248;
+    const cardH = 82;
+    const kx = cx - cardW / 2;
+    const ky = cy - cardH / 2;
+
+    const g = this.add.graphics();
+    g.fillStyle(0xfaf0dc, 1);
+    g.lineStyle(1.5, 0xb89b72, 1);
+    g.fillRoundedRect(kx, ky, cardW, cardH, 8);
+    g.strokeRoundedRect(kx, ky, cardW, cardH, 8);
+
+    const padX = 16;
+    const padTop = 10;
+    const padBot = 22;
+    const innerW = cardW - padX * 2;
+    const innerH = cardH - padTop - padBot;
+    const step = Math.min(
+      innerW / Math.max(1, this.phase.cols),
+      innerH / Math.max(1, this.phase.rows)
+    );
+    const ox = cx - (this.phase.cols * step) / 2;
+    const oy = ky + padTop + (innerH - this.phase.rows * step) / 2;
+
+    // Faint miniature grid
+    g.lineStyle(1, 0xd8c3a0, 0.5);
+    for (let x = 0; x <= this.phase.cols; x++) {
+      const lx = ox + x * step;
+      g.lineBetween(lx, oy, lx, oy + this.phase.rows * step);
+    }
+    for (let y = 0; y <= this.phase.rows; y++) {
+      const ly = oy + y * step;
+      g.lineBetween(ox, ly, ox + this.phase.cols * step, ly);
+    }
+
+    const ptCenter = (p: Point): Point => ({
+      x: ox + (p.x + 0.5) * step,
+      y: oy + (p.y + 0.5) * step,
+    });
+
+    // Stitched seam trail
+    if (this.state.seamTrail.length >= 2) {
+      g.lineStyle(2.5, 0xd93829, 0.95);
+      g.beginPath();
+      const first = ptCenter(this.state.seamTrail[0]);
+      g.moveTo(first.x, first.y);
+      for (let i = 1; i < this.state.seamTrail.length; i++) {
+        const pt = ptCenter(this.state.seamTrail[i]);
+        g.lineTo(pt.x, pt.y);
+      }
+      g.strokePath();
+    }
+
+    // Start & post pins
+    const startPt = ptCenter(this.state.seamTrail[0] ?? this.phase.start);
+    g.fillStyle(0x92400e, 1);
+    g.fillCircle(startPt.x, startPt.y, 2.8);
+    for (const post of this.phase.posts) {
+      const pc = ptCenter(post);
+      g.fillStyle(0xeab308, 1);
+      g.lineStyle(1, 0x78350f, 1);
+      g.fillCircle(pc.x, pc.y, 3.2);
+      g.strokeCircle(pc.x, pc.y, 3.2);
+    }
+
+    const caption = this.add
+      .text(cx, ky + cardH - 10, `Seam Keepsake: ${this.phase.seamPattern}`, {
+        fontSize: '10px',
+        fontStyle: 'bold',
+        color: '#6b4b30',
+      })
+      .setOrigin(0.5);
+
+    this.modalContainer.add([g, caption]);
   }
 }
