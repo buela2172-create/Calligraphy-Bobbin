@@ -271,6 +271,40 @@ export class GameScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
 
+    const barX = width - 134;
+    const barY = 140;
+    const barW = 40;
+    const barH = 152;
+    const tickLabels: { val: number; text: string; color: string }[] = [
+      { val: 100, text: '100', color: '#f87171' },
+      { val: 90, text: '90!', color: '#fca5a5' },
+      { val: GREEN_MAX, text: String(GREEN_MAX), color: '#4ade80' },
+      { val: GREEN_MIN, text: String(GREEN_MIN), color: '#4ade80' },
+      { val: 0, text: '0', color: '#60a5fa' },
+    ];
+    for (const tk of tickLabels) {
+      const ty = barY + barH * (1 - tk.val / 100);
+      this.add
+        .text(barX - 7, ty, tk.text, {
+          fontSize: '10px',
+          fontStyle: 'bold',
+          color: tk.color,
+        })
+        .setOrigin(1, 0.5);
+    }
+    this.add
+      .text(
+        barX + barW + 8,
+        barY + barH * (1 - (GREEN_MIN + GREEN_MAX) / 200),
+        'SAFE',
+        {
+          fontSize: '10px',
+          fontStyle: 'bold',
+          color: '#4ade80',
+        }
+      )
+      .setOrigin(0, 0.5);
+
     this.tensionText = this.add
       .text(panelX + panelW / 2, panelY + 216, '', {
         fontSize: '14px',
@@ -1007,14 +1041,22 @@ export class GameScene extends Phaser.Scene {
     mg.fillRoundedRect(barX, barY, barW, barH, 6);
     mg.strokeRoundedRect(barX, barY, barW, barH, 6);
 
-    // Green band (30..80)
+    // Green band (30..80) with subtle safe-zone glow when active
     const greenTop = barY + barH * (1 - GREEN_MAX / 100);
     const greenBot = barY + barH * (1 - GREEN_MIN / 100);
-    mg.fillStyle(0x22c55e, 0.28);
+    const greenAlpha = inGreen
+      ? 0.36 + 0.08 * Math.sin(this.animClock * 4)
+      : 0.22;
+    mg.fillStyle(0x22c55e, greenAlpha);
     mg.fillRect(barX + 2, greenTop, barW - 4, greenBot - greenTop);
-    mg.lineStyle(1, 0x4ade80, 0.85);
-    mg.lineBetween(barX, greenTop, barX + barW, greenTop);
-    mg.lineBetween(barX, greenBot, barX + barW, greenBot);
+    mg.lineStyle(inGreen ? 1.8 : 1, 0x4ade80, inGreen ? 0.95 : 0.75);
+    mg.lineBetween(barX - 2, greenTop, barX + barW + 2, greenTop);
+    mg.lineBetween(barX - 2, greenBot, barX + barW + 2, greenBot);
+
+    // 90+ danger line (wrapping above 90 pushes > 100 and snaps!)
+    const snapWarnY = barY + barH * 0.1;
+    mg.lineStyle(1, 0xf87171, 0.7);
+    mg.lineBetween(barX + 2, snapWarnY, barX + barW - 2, snapWarnY);
 
     // Current tension marker (pulses when near snap > 85)
     const markerY = barY + barH * (1 - Math.min(100, Math.max(0, t)) / 100);
@@ -1252,6 +1294,22 @@ export class GameScene extends Phaser.Scene {
         new Phaser.Math.Vector2(this.rigVisualPos.x, this.rigVisualPos.y)
       );
       curve.draw(dg, 14);
+    } else if (t > 85) {
+      // Taut high-tension tremor warning near snap threshold
+      const dx = this.rigVisualPos.x - lastAnchor.x;
+      const dy = this.rigVisualPos.y - lastAnchor.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const vib = Math.sin(this.animClock * 58) * (t > 90 ? 3.2 : 1.8);
+      const midX = (lastAnchor.x + this.rigVisualPos.x) / 2 - (dy / len) * vib;
+      const midY = (lastAnchor.y + this.rigVisualPos.y) / 2 + (dx / len) * vib;
+      dg.lineBetween(lastAnchor.x, lastAnchor.y, midX, midY);
+      dg.lineBetween(midX, midY, this.rigVisualPos.x, this.rigVisualPos.y);
+      dg.lineStyle(2, 0xef4444, 0.45 + 0.35 * Math.sin(this.animClock * 16));
+      dg.strokeCircle(
+        this.rigVisualPos.x,
+        this.rigVisualPos.y,
+        this.cellSize * 0.36
+      );
     } else {
       dg.lineBetween(
         lastAnchor.x,
