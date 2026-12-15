@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+
+# Build & bundle output
+dist/
+dist-ssr/
+*.local
+
+# Vite / Vitest caches & test reports
+.vite/
+coverage/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
