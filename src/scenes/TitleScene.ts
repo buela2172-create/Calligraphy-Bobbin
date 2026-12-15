@@ -3,6 +3,7 @@ import { soundFX } from '../audio/SoundFX';
 import type { ProgressMap } from '../core/types';
 import { PHASES, STUDIOS } from '../levels';
 import {
+  clearProgress,
   formatDurationSec,
   getCampaignSummary,
   getStudioStatus,
@@ -115,6 +116,9 @@ export class TitleScene extends Phaser.Scene {
 
     this.addMuteButton();
     this.addGuideButton();
+    if (summary.clearedCount > 0) {
+      this.addResetButton();
+    }
 
     this.tabsContainer = this.add.container(0, 0);
     this.cardsContainer = this.add.container(0, 0);
@@ -145,62 +149,34 @@ export class TitleScene extends Phaser.Scene {
       .setOrigin(0.5);
   }
 
-  private addMuteButton(): void {
-    const x = 28;
-    const y = 21;
-    const w = 96;
-    const h = 34;
+  private makeHeaderButton(
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    label: string,
+    fillHex: number,
+    onClick: (lbl: Phaser.GameObjects.Text, redraw: (hex?: number) => void) => void
+  ): Phaser.GameObjects.Text {
     const g = this.add.graphics();
-    const draw = (hover: boolean) => {
+    let baseHex = fillHex;
+    const draw = (hover: boolean, overrideHex?: number) => {
+      if (overrideHex !== undefined) baseHex = overrideHex;
       g.clear();
-      g.fillStyle(hover ? 0x523625 : 0x3f291c, 1);
+      g.fillStyle(
+        hover
+          ? Phaser.Display.Color.IntegerToColor(baseHex).lighten(14).color
+          : baseHex,
+        1
+      );
       g.lineStyle(1.5, hover ? 0xeab308 : 0x7c5938, 1);
       g.fillRoundedRect(x, y, w, h, 8);
       g.strokeRoundedRect(x, y, w, h, 8);
     };
     draw(false);
 
-    this.muteLbl = this.add
-      .text(
-        x + w / 2,
-        y + h / 2,
-        soundFX.isMuted() ? '🔇 Muted' : '🔊 Sound',
-        {
-          fontSize: '12px',
-          fontStyle: 'bold',
-          color: '#f6ebd8',
-        }
-      )
-      .setOrigin(0.5);
-
-    const zone = this.add
-      .zone(x + w / 2, y + h / 2, w, h)
-      .setInteractive({ useHandCursor: true });
-    zone.on('pointerover', () => draw(true));
-    zone.on('pointerout', () => draw(false));
-    zone.on('pointerdown', () => {
-      const muted = soundFX.toggleMute();
-      this.muteLbl.setText(muted ? '🔇 Muted' : '🔊 Sound');
-    });
-  }
-
-  private addGuideButton(): void {
-    const x = 132;
-    const y = 21;
-    const w = 84;
-    const h = 34;
-    const g = this.add.graphics();
-    const draw = (hover: boolean) => {
-      g.clear();
-      g.fillStyle(hover ? 0x523625 : 0x3f291c, 1);
-      g.lineStyle(1.5, hover ? 0xeab308 : 0x7c5938, 1);
-      g.fillRoundedRect(x, y, w, h, 8);
-      g.strokeRoundedRect(x, y, w, h, 8);
-    };
-    draw(false);
-
-    this.add
-      .text(x + w / 2, y + h / 2, '? Guide', {
+    const lbl = this.add
+      .text(x + w / 2, y + h / 2, label, {
         fontSize: '12px',
         fontStyle: 'bold',
         color: '#f6ebd8',
@@ -212,7 +188,54 @@ export class TitleScene extends Phaser.Scene {
       .setInteractive({ useHandCursor: true });
     zone.on('pointerover', () => draw(true));
     zone.on('pointerout', () => draw(false));
-    zone.on('pointerdown', () => this.toggleFieldGuide());
+    zone.on('pointerdown', () =>
+      onClick(lbl, (hex) => draw(false, hex))
+    );
+    return lbl;
+  }
+
+  private addMuteButton(): void {
+    this.muteLbl = this.makeHeaderButton(
+      28,
+      21,
+      96,
+      34,
+      soundFX.isMuted() ? '🔇 Muted' : '🔊 Sound',
+      0x3f291c,
+      (lbl) => {
+        const muted = soundFX.toggleMute();
+        lbl.setText(muted ? '🔇 Muted' : '🔊 Sound');
+      }
+    );
+  }
+
+  private addGuideButton(): void {
+    this.makeHeaderButton(132, 21, 84, 34, '? Guide', 0x3f291c, () =>
+      this.toggleFieldGuide()
+    );
+  }
+
+  private addResetButton(): void {
+    let armed = false;
+    let disarmTimer: Phaser.Time.TimerEvent | null = null;
+    this.makeHeaderButton(28, 61, 114, 26, '↺ Reset Stars', 0x3a2419, (lbl, redraw) => {
+      if (!armed) {
+        armed = true;
+        lbl.setText('Confirm Reset?');
+        redraw(0x7f1d1d);
+        disarmTimer?.remove(false);
+        disarmTimer = this.time.delayedCall(3500, () => {
+          armed = false;
+          lbl.setText('↺ Reset Stars');
+          redraw(0x3a2419);
+        });
+        return;
+      }
+      disarmTimer?.remove(false);
+      clearProgress();
+      soundFX.playUndo();
+      this.scene.restart({ studio: this.selectedStudio });
+    });
   }
 
   private toggleFieldGuide(): void {

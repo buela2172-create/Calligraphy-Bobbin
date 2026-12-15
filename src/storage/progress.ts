@@ -72,6 +72,17 @@ export function savePhaseWin(
   return updated;
 }
 
+export function clearProgress(): ProgressMap {
+  if (typeof window !== 'undefined' && window.localStorage) {
+    try {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // Ignore storage issues
+    }
+  }
+  return {};
+}
+
 export function getTotalStars(progress: ProgressMap): number {
   return Object.values(progress).reduce((sum, p) => sum + p.bestStars, 0);
 }
