@@ -85,6 +85,10 @@ export class GameScene extends Phaser.Scene {
   private undoBtnText!: Phaser.GameObjects.Text;
   private hintBtnText!: Phaser.GameObjects.Text;
   private showHint = false;
+  private showGridCoords = false;
+  private gridCoordsContainer: Phaser.GameObjects.Container | null = null;
+  private showControlsHelp = false;
+  private controlsHelpContainer: Phaser.GameObjects.Container | null = null;
   private bestRecord?: PhaseProgress;
 
   // Visual rig interpolation & swipe state
@@ -120,6 +124,10 @@ export class GameScene extends Phaser.Scene {
     this.prevImminentCount = 0;
     this.guideModal = null;
     this.showHint = false;
+    this.showGridCoords = false;
+    this.gridCoordsContainer = null;
+    this.showControlsHelp = false;
+    this.controlsHelpContainer = null;
     this.bestRecord = loadProgress()[this.phase.id];
   }
 
@@ -720,6 +728,28 @@ export class GameScene extends Phaser.Scene {
         case 'I':
           this.toggleHint();
           break;
+        case 'g':
+        case 'G':
+          this.toggleGridCoords();
+          break;
+        case 'h':
+        case 'H':
+          this.toggleControlsHelp();
+          break;
+        case '[': {
+          const idx = PHASES.findIndex((p) => p.id === this.phase.id);
+          if (idx > 0) {
+            this.scene.restart({ phaseId: PHASES[idx - 1].id });
+          }
+          break;
+        }
+        case ']': {
+          const idx = PHASES.findIndex((p) => p.id === this.phase.id);
+          if (idx >= 0 && idx < PHASES.length - 1) {
+            this.scene.restart({ phaseId: PHASES[idx + 1].id });
+          }
+          break;
+        }
         case 'Escape':
           this.scene.start('TitleScene', { studio: this.phase.level });
           break;
@@ -859,6 +889,95 @@ export class GameScene extends Phaser.Scene {
     this.showHint = !this.showHint;
     this.hintBtnText.setText(this.showHint ? '💡 Hide' : '💡 Hint');
     this.refreshStatusLine();
+  }
+
+  private toggleGridCoords(): void {
+    this.showGridCoords = !this.showGridCoords;
+    if (this.gridCoordsContainer) {
+      this.gridCoordsContainer.destroy();
+      this.gridCoordsContainer = null;
+    }
+    if (!this.showGridCoords) return;
+
+    const container = this.add.container(0, 0).setDepth(15);
+    const style = {
+      fontSize: '10px',
+      fontStyle: 'bold',
+      color: '#a88e6d',
+    };
+    for (let x = 0; x < this.phase.cols; x++) {
+      const colLabel = String.fromCharCode(65 + x);
+      const cx = this.gridOriginX + x * this.cellSize + this.cellSize / 2;
+      container.add(
+        this.add.text(cx, this.gridOriginY - 10, colLabel, style).setOrigin(0.5)
+      );
+    }
+    for (let y = 0; y < this.phase.rows; y++) {
+      const cy = this.gridOriginY + y * this.cellSize + this.cellSize / 2;
+      container.add(
+        this.add
+          .text(this.gridOriginX - 10, cy, String(y + 1), style)
+          .setOrigin(0.5)
+      );
+    }
+    this.gridCoordsContainer = container;
+  }
+
+  private toggleControlsHelp(): void {
+    this.showControlsHelp = !this.showControlsHelp;
+    if (this.controlsHelpContainer) {
+      this.controlsHelpContainer.destroy();
+      this.controlsHelpContainer = null;
+    }
+    if (!this.showControlsHelp) return;
+
+    const { width, height } = this.scale;
+    const boxW = 360;
+    const boxH = 230;
+    const bx = width / 2 - boxW / 2;
+    const by = height / 2 - boxH / 2;
+
+    const container = this.add.container(0, 0).setDepth(30);
+    const bg = this.add.graphics();
+    bg.fillStyle(0x1f140e, 0.94);
+    bg.lineStyle(2, 0xd9b98c, 1);
+    bg.fillRoundedRect(bx, by, boxW, boxH, 12);
+    bg.strokeRoundedRect(bx, by, boxW, boxH, 12);
+    container.add(bg);
+
+    container.add(
+      this.add
+        .text(width / 2, by + 22, 'KEYBOARD SHORTCUTS', {
+          fontSize: '14px',
+          fontStyle: 'bold',
+          color: '#fde68a',
+        })
+        .setOrigin(0.5)
+    );
+
+    const shortcuts = [
+      'WASD / Arrows  — Gust direction',
+      'Z / Backspace  — Undo step',
+      'R              — Restart phase',
+      'M              — Mute / Unmute sound',
+      'I              — Toggle hint',
+      'G              — Toggle grid coordinates',
+      '[ / ]          — Previous / Next phase',
+      'Tab            — Switch start (Phase 18)',
+      'H / Esc        — Close this / Back to menu',
+    ].join('\n');
+
+    container.add(
+      this.add
+        .text(bx + 24, by + 48, shortcuts, {
+          fontSize: '12px',
+          color: '#f2dec0',
+          lineSpacing: 5,
+        })
+        .setOrigin(0, 0)
+    );
+
+    this.controlsHelpContainer = container;
   }
 
   private refreshStatusLine(): void {
