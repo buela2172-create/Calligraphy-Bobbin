@@ -89,6 +89,8 @@ export class GameScene extends Phaser.Scene {
   private gridCoordsContainer: Phaser.GameObjects.Container | null = null;
   private showControlsHelp = false;
   private controlsHelpContainer: Phaser.GameObjects.Container | null = null;
+  private isPaused = false;
+  private pauseOverlay: Phaser.GameObjects.Container | null = null;
   private bestRecord?: PhaseProgress;
 
   // Visual rig interpolation & swipe state
@@ -128,6 +130,8 @@ export class GameScene extends Phaser.Scene {
     this.gridCoordsContainer = null;
     this.showControlsHelp = false;
     this.controlsHelpContainer = null;
+    this.isPaused = false;
+    this.pauseOverlay = null;
     this.bestRecord = loadProgress()[this.phase.id];
   }
 
@@ -736,6 +740,10 @@ export class GameScene extends Phaser.Scene {
         case 'H':
           this.toggleControlsHelp();
           break;
+        case 'p':
+        case 'P':
+          this.togglePause();
+          break;
         case '[': {
           const idx = PHASES.findIndex((p) => p.id === this.phase.id);
           if (idx > 0) {
@@ -963,6 +971,7 @@ export class GameScene extends Phaser.Scene {
       'I              — Toggle hint',
       'G              — Toggle grid coordinates',
       '[ / ]          — Previous / Next phase',
+      'P              — Pause / Resume',
       'Tab            — Switch start (Phase 18)',
       'H / Esc        — Close this / Back to menu',
     ].join('\n');
@@ -978,6 +987,42 @@ export class GameScene extends Phaser.Scene {
     );
 
     this.controlsHelpContainer = container;
+  }
+
+  private togglePause(): void {
+    this.isPaused = !this.isPaused;
+    if (this.pauseOverlay) {
+      this.pauseOverlay.destroy();
+      this.pauseOverlay = null;
+    }
+    if (!this.isPaused) return;
+
+    const { width, height } = this.scale;
+    const container = this.add.container(0, 0).setDepth(28);
+    const bg = this.add.graphics();
+    bg.fillStyle(0x1f140e, 0.72);
+    bg.fillRect(0, 0, width, height);
+    container.add(bg);
+
+    container.add(
+      this.add
+        .text(width / 2, height / 2 - 12, 'PAUSED', {
+          fontSize: '28px',
+          fontStyle: 'bold',
+          color: '#fde68a',
+        })
+        .setOrigin(0.5)
+    );
+    container.add(
+      this.add
+        .text(width / 2, height / 2 + 20, 'Press P to resume  ·  H for shortcuts', {
+          fontSize: '13px',
+          color: '#f2dec0',
+        })
+        .setOrigin(0.5)
+    );
+
+    this.pauseOverlay = container;
   }
 
   private refreshStatusLine(): void {
@@ -1060,7 +1105,7 @@ export class GameScene extends Phaser.Scene {
     }
 
     // Fixed-step 60 TPS update loop for deterministic temperature & ink spread
-    if (this.state.status === 'playing' && !this.guideModal) {
+    if (this.state.status === 'playing' && !this.guideModal && !this.isPaused) {
       this.tickAccumulatorMs += Math.min(delta, 100);
       const tickMs = 1000 / TICKS_PER_SEC;
       let ticksToRun = 0;
